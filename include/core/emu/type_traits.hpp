@@ -149,9 +149,12 @@ namespace detail
         }
     };
 
-    using indeterminate_bool = indeterminate<bool>;
-
 } // namespace detail
+
+    using indeterminate_bool = detail::indeterminate<bool>;
+
+    template<auto MaybeIndeterminate>
+    constexpr bool is_indeterminate = std::is_same_v<rm_const<decltype(MaybeIndeterminate)>, indeterminate_bool>;
 
 namespace spe
 {
@@ -192,7 +195,7 @@ namespace spe
      *
      */
     template <typename T>
-    inline constexpr detail::indeterminate_bool enable_relocatable_owning_range;
+    inline constexpr indeterminate_bool enable_relocatable_owning_range;
 
     /// std::array are not relocatable regardless if it is a reference or not.
     template <typename T, size_t N>

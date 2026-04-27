@@ -64,6 +64,12 @@ namespace detail
 
         using mdspan_type::mdspan_type;
 
+        // ###########################################
+        // # Default constructor
+        // ###########################################
+
+        constexpr basic_mdcontainer() = default;
+
         // ##########################################
         // # Sized range constructor (non standard) #
         // ##########################################
@@ -323,154 +329,236 @@ namespace detail
 
     };
 
+    template< class MappingType, class AccessorType >
+    basic_mdcontainer( const typename AccessorType::data_handle_type&, const MappingType&,
+            const AccessorType& )
+        -> basic_mdcontainer<typename AccessorType::element_type,
+                    typename MappingType::extents_type,
+                    typename MappingType::layout_type, AccessorType>;
+
+    template< class MappingType, class DataHolder, class AccessorType >
+    basic_mdcontainer( const typename AccessorType::data_handle_type&, DataHolder&&,
+            const MappingType&, const AccessorType& )
+        -> basic_mdcontainer<typename AccessorType::element_type,
+                    typename MappingType::extents_type,
+                    typename MappingType::layout_type, AccessorType>;
+
 
 } // namespace detail
 
     constexpr detail::exts_flag_t exts_flag;
 
-    template<
-        template<typename, typename, typename, typename> class MdContainer,
-        typename T,
-        typename Extents,
-        typename LayoutPolicy,
-        typename AccessorPolicy,
-        class... SliceSpecifiers
-    >
-    constexpr auto submdcontainer(
-        const MdContainer<T, Extents, LayoutPolicy, AccessorPolicy> &src, SliceSpecifiers... slices)
-    {
-        using mdspan_type = typename MdContainer<T, Extents, LayoutPolicy, AccessorPolicy>::mdspan_type;
-
-        auto res = emu::submdspan(static_cast<mdspan_type>(src), EMU_FWD(slices)...);
-
-        using new_extents_type = typename decltype(res)::extents_type;
-
-        return MdContainer<T, new_extents_type, LayoutPolicy, AccessorPolicy>(
-            res.data_handle(),
-            src.capsule(),
-            res.mapping(),
-            src.accessor()
-        );
-    }
-
 } // namespace emu
 
-#define EMU_DEFINE_MDCONTAINER_DEDUCTION_GUIDES(mdcontainer_type)                                \
-    /* ############################################## */                                         \
-    /* # Sized range deduction guide (non standard) # */                                         \
-    /* ############################################## */                                         \
-                                                                                                 \
-    template< emu::cpts::contiguous_sized_range Range >                                          \
-        requires (not std::is_array_v<Range>)                                                    \
-    mdcontainer_type( Range&& )                                                                  \
-        -> mdcontainer_type< rm_ref< std::ranges::range_reference_t< rm_ref<Range> > >,          \
-                    extents<std::size_t, 1>>;                                                    \
-                                                                                                 \
-    /* #################################### */                                                   \
-    /* # Static array deduction guide (1) # */                                                   \
-    /* #################################### */                                                   \
-                                                                                                 \
-    template< class CArray >                                                                     \
-        requires(std::is_array_v<CArray> && std::rank_v<CArray> == 1)                            \
-    mdcontainer_type( CArray& )                                                                  \
-        -> mdcontainer_type< std::remove_all_extents_t<CArray>,                                  \
-                    extents<std::size_t, std::extent_v<CArray, 0>>>;                             \
-                                                                                                 \
-    /* ############################### */                                                        \
-    /* # pointer deduction guide (2) # */                                                        \
-    /* ############################### */                                                        \
-                                                                                                 \
-    template< class Pointer >                                                                    \
-        requires(std::is_pointer_v<std::remove_reference_t<Pointer>>)                            \
-    mdcontainer_type( Pointer&& )                                                                \
-        -> mdcontainer_type< std::remove_pointer_t<std::remove_reference_t<Pointer>>,            \
-                    extents<size_t>>;                                                            \
-                                                                                                 \
-    /* ###################################### */                                                 \
-    /* # variadic shape deduction guide (3) # */                                                 \
-    /* ###################################### */                                                 \
-                                                                                                 \
-    template< class ElementType, class... Integrals >                                            \
-        requires((std::is_convertible_v<Integrals, std::size_t> && ...) and                      \
-                    sizeof...(Integrals) > 0)                                                    \
-    explicit mdcontainer_type( ElementType*, Integrals... )                                      \
-        -> mdcontainer_type<ElementType, dextents<std::size_t, sizeof...(Integrals)>>;           \
-                                                                                                 \
-    template< std::ranges::contiguous_range Range, class... Integrals >                          \
-        requires((std::is_convertible_v<Integrals, std::size_t> && ...) and                      \
-                    sizeof...(Integrals) > 0)                                                    \
-    explicit mdcontainer_type( Range&&, Integrals... )                                           \
-        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, sizeof...(Integrals)>>; \
-                                                                                                 \
-    /* ############################ */                                                           \
-    /* # span deduction guide (4) # */                                                           \
-    /* ############################ */                                                           \
-                                                                                                 \
-    template< class ElementType, class OtherIndexType, std::size_t N >                           \
-    mdcontainer_type( ElementType*, std::span<OtherIndexType, N> )                               \
-        -> mdcontainer_type<ElementType, dextents<std::size_t, N>>;                              \
-                                                                                                 \
-    template< std::ranges::contiguous_range Range, class OtherIndexType, std::size_t N >         \
-    mdcontainer_type( Range&&, std::span<OtherIndexType, N> )                                    \
-        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, N>>;                    \
-                                                                                                 \
-    /* ############################# */                                                          \
-    /* # array deduction guide (5) # */                                                          \
-    /* ############################# */                                                          \
-                                                                                                 \
-    template< class ElementType, class OtherIndexType, std::size_t N >                           \
-    mdcontainer_type( ElementType*, const std::array<OtherIndexType, N>& )                       \
-        -> mdcontainer_type<ElementType, dextents<std::size_t, N>>;                              \
-                                                                                                 \
-    template< std::ranges::contiguous_range Range, class OtherIndexType, std::size_t N >         \
-    mdcontainer_type( Range&&, const std::array<OtherIndexType, N>& )                            \
-        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, N>>;                    \
-                                                                                                 \
-    /* ############################## */                                                         \
-    /* # extent deduction guide (6) # */                                                         \
-    /* ############################## */                                                         \
-                                                                                                 \
-    template< class ElementType, class IndexType, std::size_t... ExtentsPack >                   \
-    mdcontainer_type( ElementType*, const extents<IndexType, ExtentsPack...>& )                  \
-        -> mdcontainer_type<ElementType, extents<IndexType, ExtentsPack...>>;                    \
-                                                                                                 \
-    template< std::ranges::contiguous_range Range, class IndexType, std::size_t... ExtentsPack > \
-    mdcontainer_type( Range&&, const extents<IndexType, ExtentsPack...>& )                       \
-        -> mdcontainer_type<range_cv_value<Range>, extents<IndexType, ExtentsPack...>>;          \
-                                                                                                 \
-    /* ############################### */                                                        \
-    /* # mapping deduction guide (7) # */                                                        \
-    /* ############################### */                                                        \
-                                                                                                 \
-    template< class ElementType, class MappingType >                                             \
-    mdcontainer_type( ElementType*, const MappingType& )                                         \
-        -> mdcontainer_type<ElementType, typename MappingType::extents_type,                     \
-                    typename MappingType::layout_type>;                                          \
-                                                                                                 \
-    template< std::ranges::contiguous_range Range, class MappingType >                           \
-    mdcontainer_type( Range&&, const MappingType& )                                              \
-        -> mdcontainer_type<range_cv_value<Range>, typename MappingType::extents_type,           \
-                    typename MappingType::layout_type>;                                          \
-                                                                                                 \
-    /* ############################################ */                                           \
-    /* # mapping and accessor deduction guide (8) # */                                           \
-    /* ############################################ */                                           \
-                                                                                                 \
-    template< class MappingType, class AccessorType >                                            \
-    mdcontainer_type( const typename AccessorType::data_handle_type&, const MappingType&,        \
-            const AccessorType& )                                                                \
-        -> mdcontainer_type<typename AccessorType::element_type,                                 \
-                    typename MappingType::extents_type,                                          \
-                    typename MappingType::layout_type, AccessorType>;                            \
-                                                                                                 \
-    template< std::ranges::contiguous_range Range, class MappingType, class AccessorType >       \
-    mdcontainer_type( Range&&, const MappingType&,                                               \
-            const AccessorType& )                                                                \
-        -> mdcontainer_type<range_cv_value<Range>,                                               \
-                    typename MappingType::extents_type,                                          \
-                    typename MappingType::layout_type, AccessorType>
+#define EMU_DEFINE_MDCONTAINER_DEDUCTION_GUIDES(mdcontainer_type)                                                   \
+    /* ############################################## */                                                            \
+    /* # Sized range deduction guide (non standard) # */                                                            \
+    /* ############################################## */                                                            \
+                                                                                                                    \
+    template< emu::cpts::contiguous_sized_range Range >                                                             \
+        requires (not std::is_array_v<Range>)                                                                       \
+    mdcontainer_type( Range&& )                                                                                     \
+        -> mdcontainer_type< rm_ref< std::ranges::range_reference_t< rm_ref<Range> > >,                             \
+                    extents<std::size_t, 1>>;                                                                       \
+                                                                                                                    \
+    /* #################################### */                                                                      \
+    /* # Static array deduction guide (1) # */                                                                      \
+    /* #################################### */                                                                      \
+                                                                                                                    \
+    template< class CArray >                                                                                        \
+        requires(std::is_array_v<CArray> && std::rank_v<CArray> == 1)                                               \
+    mdcontainer_type( CArray& )                                                                                     \
+        -> mdcontainer_type< std::remove_all_extents_t<CArray>,                                                     \
+                    extents<std::size_t, std::extent_v<CArray, 0>>>;                                                \
+                                                                                                                    \
+    /* ############################### */                                                                           \
+    /* # pointer deduction guide (2) # */                                                                           \
+    /* ############################### */                                                                           \
+                                                                                                                    \
+    template< class Pointer >                                                                                       \
+        requires(std::is_pointer_v<std::remove_reference_t<Pointer>>)                                               \
+    mdcontainer_type( Pointer&& )                                                                                   \
+        -> mdcontainer_type< std::remove_pointer_t<std::remove_reference_t<Pointer>>,                               \
+                    extents<size_t>>;                                                                               \
+                                                                                                                    \
+    /* ###################################### */                                                                    \
+    /* # variadic shape deduction guide (3) # */                                                                    \
+    /* ###################################### */                                                                    \
+                                                                                                                    \
+    template< class ElementType, class... Integrals >                                                               \
+        requires((std::is_convertible_v<Integrals, std::size_t> && ...) and                                         \
+                    sizeof...(Integrals) > 0)                                                                       \
+    explicit mdcontainer_type( ElementType*, Integrals... )                                                         \
+        -> mdcontainer_type<ElementType, dextents<std::size_t, sizeof...(Integrals)>>;                              \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class... Integrals >                                             \
+        requires((std::is_convertible_v<Integrals, std::size_t> && ...) and                                         \
+                    sizeof...(Integrals) > 0)                                                                       \
+    explicit mdcontainer_type( Range&&, Integrals... )                                                              \
+        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, sizeof...(Integrals)>>;                    \
+                                                                                                                    \
+    template< class ElementType, class DataHolder, class... Integrals >                                             \
+        requires((std::is_convertible_v<Integrals, std::size_t> && ...) and                                         \
+                    sizeof...(Integrals) > 0)                                                                       \
+    explicit mdcontainer_type( ElementType*, DataHolder&&, emu::detail::exts_flag_t, Integrals... )                 \
+        -> mdcontainer_type<ElementType, dextents<std::size_t, sizeof...(Integrals)>>;                              \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class DataHolder, class... Integrals >                           \
+        requires((std::is_convertible_v<Integrals, std::size_t> && ...) and                                         \
+                    sizeof...(Integrals) > 0)                                                                       \
+    explicit mdcontainer_type( Range&&, DataHolder&&, emu::detail::exts_flag_t, Integrals... )                      \
+        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, sizeof...(Integrals)>>;                    \
+                                                                                                                    \
+    /* ############################ */                                                                              \
+    /* # span deduction guide (4) # */                                                                              \
+    /* ############################ */                                                                              \
+                                                                                                                    \
+    template< class ElementType, class OtherIndexType, std::size_t N >                                              \
+    mdcontainer_type( ElementType*, std::span<OtherIndexType, N> )                                                  \
+        -> mdcontainer_type<ElementType, dextents<std::size_t, N>>;                                                 \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class OtherIndexType, std::size_t N >                            \
+    mdcontainer_type( Range&&, std::span<OtherIndexType, N> )                                                       \
+        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, N>>;                                       \
+                                                                                                                    \
+    /* ############################# */                                                                             \
+    /* # array deduction guide (5) # */                                                                             \
+    /* ############################# */                                                                             \
+                                                                                                                    \
+    template< class ElementType, class OtherIndexType, std::size_t N >                                              \
+    mdcontainer_type( ElementType*, const std::array<OtherIndexType, N>& )                                          \
+        -> mdcontainer_type<ElementType, dextents<std::size_t, N>>;                                                 \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class OtherIndexType, std::size_t N >                            \
+    mdcontainer_type( Range&&, const std::array<OtherIndexType, N>& )                                               \
+        -> mdcontainer_type<range_cv_value<Range>, dextents<std::size_t, N>>;                                       \
+                                                                                                                    \
+    /* ############################## */                                                                            \
+    /* # extent deduction guide (6) # */                                                                            \
+    /* ############################## */                                                                            \
+                                                                                                                    \
+    template< class ElementType, class IndexType, std::size_t... ExtentsPack >                                      \
+    mdcontainer_type( ElementType*, const extents<IndexType, ExtentsPack...>& )                                     \
+        -> mdcontainer_type<ElementType, extents<IndexType, ExtentsPack...>>;                                       \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class IndexType, std::size_t... ExtentsPack >                    \
+    mdcontainer_type( Range&&, const extents<IndexType, ExtentsPack...>& )                                          \
+        -> mdcontainer_type<range_cv_value<Range>, extents<IndexType, ExtentsPack...>>;                             \
+                                                                                                                    \
+    /* ############################### */                                                                           \
+    /* # mapping deduction guide (7) # */                                                                           \
+    /* ############################### */                                                                           \
+                                                                                                                    \
+    template< class ElementType, class MappingType >                                                                \
+    mdcontainer_type( ElementType*, const MappingType& )                                                            \
+        -> mdcontainer_type<ElementType, typename MappingType::extents_type,                                        \
+                    typename MappingType::layout_type>;                                                             \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class MappingType >                                              \
+    mdcontainer_type( Range&&, const MappingType& )                                                                 \
+        -> mdcontainer_type<range_cv_value<Range>, typename MappingType::extents_type,                              \
+                    typename MappingType::layout_type>;                                                             \
+                                                                                                                    \
+    /* ############################################ */                                                              \
+    /* # mapping and accessor deduction guide (8) # */                                                              \
+    /* ############################################ */                                                              \
+                                                                                                                    \
+    template< class MappingType, class AccessorType >                                                               \
+    mdcontainer_type( const typename AccessorType::data_handle_type&, const MappingType&,                           \
+            const AccessorType& )                                                                                   \
+        -> mdcontainer_type<typename AccessorType::element_type,                                                    \
+                    typename MappingType::extents_type,                                                             \
+                    typename MappingType::layout_type, AccessorType>;                                               \
+                                                                                                                    \
+    template< class MappingType, class DataHolder, class AccessorType >                                             \
+    mdcontainer_type( const typename AccessorType::data_handle_type&, DataHolder&&,                                 \
+            const MappingType&, const AccessorType& )                                                               \
+        -> mdcontainer_type<typename AccessorType::element_type,                                                    \
+                    typename MappingType::extents_type,                                                             \
+                    typename MappingType::layout_type, AccessorType>;                                               \
+                                                                                                                    \
+    template< std::ranges::contiguous_range Range, class MappingType, class AccessorType >                          \
+    mdcontainer_type( Range&&, const MappingType&,                                                                  \
+            const AccessorType& )                                                                                   \
+        -> mdcontainer_type<range_cv_value<Range>,                                                                  \
+                    typename MappingType::extents_type,                                                             \
+                    typename MappingType::layout_type, AccessorType>;                                               \
+                                                                                                                    \
+    /* ############################################ */                                                              \
+    /* # base mdspan deduction guide (8)          # */                                                              \
+    /* ############################################ */                                                              \
+    template< class ElementType, class Extents, class LayoutPolicy, class AccessorPolicy >                          \
+    mdcontainer_type( const emu::stdex::mdspan<ElementType, Extents, LayoutPolicy, AccessorPolicy> & )              \
+        -> mdcontainer_type<ElementType, Extents, LayoutPolicy, AccessorPolicy>;                                    \
+                                                                                                                    \
+        template< class ElementType, class Extents, class LayoutPolicy, class AccessorPolicy >                      \
+    mdcontainer_type( const emu::detail::basic_mdcontainer<ElementType, Extents, LayoutPolicy, AccessorPolicy> & )  \
+        -> mdcontainer_type<ElementType, Extents, LayoutPolicy, AccessorPolicy>
 
 
+
+#define EMU_DELEGATE_MDCONTAINER_CONSTRUCTORS_AND_SWAP(mdcontainer_type, base_type, ...)                                            \
+    using base = base_type<__VA_ARGS__>;                                                                                            \
+    using base::base;                                                                                                               \
+    constexpr mdcontainer_type() noexcept(::std::is_nothrow_default_constructible_v<base>) = default;                               \
+    template<typename OtherElementType, typename OtherExtents, typename OtherLayoutPolicy, typename OtherAccessor>                  \
+    requires ::std::convertible_to<const typename OtherLayoutPolicy::template mapping<OtherExtents>&, typename base::mapping_type>  \
+          && ::std::convertible_to<const OtherAccessor&, typename base::accessor_type>                                              \
+    constexpr mdcontainer_type(const base_type<OtherElementType, OtherExtents, OtherLayoutPolicy, OtherAccessor>& other) noexcept   \
+        : base(other.data_handle(), other.capsule(), other.mapping(), other.accessor())                                             \
+    {}                                                                                                                              \
+    template<typename OtherElementType, typename OtherExtents, typename OtherLayoutPolicy, typename OtherAccessor>                  \
+    requires ::std::convertible_to<const typename OtherLayoutPolicy::template mapping<OtherExtents>&, typename base::mapping_type>  \
+          && ::std::convertible_to<const OtherAccessor&, typename base::accessor_type>                                              \
+    constexpr mdcontainer_type(base_type<OtherElementType, OtherExtents, OtherLayoutPolicy, OtherAccessor>&& other) noexcept        \
+        : base(other.data_handle(), std::move(other.capsule()), other.mapping(), other.accessor())                                  \
+    {}                                                                                                                              \
+    friend constexpr void swap(mdcontainer_type& x, mdcontainer_type& y) noexcept {                                                 \
+        swap(static_cast<base&>(x), static_cast<base&>(y));                                                                         \
+        swap(static_cast<emu::capsule&>(x), static_cast<emu::capsule&>(y));                                                         \
+    }
+
+
+    // template< class ElementType, class MappingType, class AccessorType >
+    // mdcontainer_type( const typename AccessorType::data_handle_type&, const MappingType&,
+    //         const AccessorType& )
+    //     -> mdcontainer_type<typename AccessorType::element_type,
+    //                 typename MappingType::extents_type,
+    //                 typename MappingType::layout_type, AccessorType>;
+
+    //     template< typename OtherElementType, typename OtherExtents,
+    //               typename OtherLayoutPolicy, typename OtherAccessor,
+    //               typename OMapping = typename OtherLayoutPolicy::template mapping<OtherExtents> >
+    //     constexpr explicit(
+    //         not std::is_convertible_v<
+    //             const OMapping&,
+    //             mapping_type
+    //         >
+    //      or not std::is_convertible_v<const OtherAccessor&, accessor_type>
+    //     )
+    //     basic_mdcontainer( const basic_mdcontainer<OtherElementType, OtherExtents,
+    //                          OtherLayoutPolicy, OtherAccessor>& other )
+    //         : mdspan_type(static_cast<const mdspan_type&>(other))
+    //         , capsule_base(other.capsule())
+    //     {}
+
+    //     template< typename OtherElementType, typename OtherExtents,
+    //               typename OtherLayoutPolicy, typename OtherAccessor,
+    //               typename DataHolder,
+    //               typename OMapping = typename OtherLayoutPolicy::template mapping<OtherExtents> >
+    //     constexpr explicit(
+    //         not std::is_convertible_v<
+    //             const OMapping&,
+    //             mapping_type
+    //         >
+    //         or not std::is_convertible_v<const OtherAccessor&, accessor_type>
+    //     )
+    //     basic_mdcontainer( const stdex::mdspan<OtherElementType, OtherExtents,
+    //                          OtherLayoutPolicy, OtherAccessor>& other,
+    //                   DataHolder&& dh )
+    //         : mdspan_type( other )
+    //         , capsule_base(EMU_FWD(dh))
+    //     {}
 
 #define EMU_DEFINE_MDCONTAINER_ALIAS                                                                 \
 template<typename ElementType> using mdcontainer_0d   = mdcontainer<ElementType, d0>;                \

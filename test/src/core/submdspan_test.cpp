@@ -1,0 +1,292 @@
+#include <gtest/gtest.h>
+#include <emu/submdspan.hpp>
+
+#include <emu/mdspan.hpp>
+#include <emu/mdcontainer.hpp>
+#include <emu/host/mdspan.hpp>
+#include <emu/host/mdcontainer.hpp>
+
+namespace
+{
+    TEST(SubMdSpan, KeelWhole)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 4);
+
+        EXPECT_EQ(m.data_handle(), sub.data_handle());
+
+    }
+
+    TEST(SubMdSpan, KeelWholeDeductionGuide)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        // rely on deduction guide
+        emu::mdspan sub = emu::submdspan(m);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 4);
+
+        EXPECT_EQ(m.data_handle(), sub.data_handle());
+    }
+
+    TEST(SubMdSpan, CloseOuterDimension)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m, emu::full_extent, 0);
+
+        EXPECT_EQ(sub.rank(), 1);
+        EXPECT_EQ(sub.extent(0), 3);
+
+        EXPECT_EQ(m.data_handle(), sub.data_handle());
+    }
+
+    TEST(SubMdSpan, CloseInnerDimension)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m, 0, emu::full_extent);
+
+        EXPECT_EQ(sub.rank(), 1);
+        EXPECT_EQ(sub.extent(0), 4);
+
+        EXPECT_EQ(m.data_handle(), sub.data_handle());
+    }
+
+    TEST(SubMdSpan, CloseInnerDimensionWithOffset)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m, 1, emu::full_extent);
+
+        EXPECT_EQ(sub.rank(), 1);
+        EXPECT_EQ(sub.extent(0), 4);
+
+        EXPECT_EQ(m(1, 0), sub(0));
+        EXPECT_EQ(m(1, 1), sub(1));
+    }
+
+    TEST(SubMdSpan, OuterStrides)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m, emu::full_extent, std::pair{1, 3});
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 2);
+
+        EXPECT_EQ(m(0, 1), sub(0, 0));
+        EXPECT_EQ(m(0, 2), sub(0, 1));
+        EXPECT_EQ(m(1, 1), sub(1, 0));
+        EXPECT_EQ(m(1, 2), sub(1, 1));
+    }
+
+    TEST(SubMdSpan, InnerStrides)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m, std::pair{1, 3}, emu::full_extent);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 2);
+        EXPECT_EQ(sub.extent(1), 4);
+
+        EXPECT_EQ(m(1, 0), sub(0, 0));
+        EXPECT_EQ(m(1, 1), sub(0, 1));
+        EXPECT_EQ(m(2, 0), sub(1, 0));
+        EXPECT_EQ(m(2, 1), sub(1, 1));
+    }
+
+    TEST(SubMdSpan, StridesWithSteps)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m, emu::strided_slice{0, 3, 2}, emu::strided_slice{0, 4, 2});
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 2);
+        EXPECT_EQ(sub.extent(1), 2);
+
+        EXPECT_EQ(m(0, 0), sub(0, 0));
+        EXPECT_EQ(m(0, 2), sub(0, 1));
+        EXPECT_EQ(m(2, 0), sub(1, 0));
+        EXPECT_EQ(m(2, 2), sub(1, 1));
+
+    }
+
+    TEST(SubMdSpan, KeelWholeHost)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::host::mdspan m(data, 3, 4);
+        using mdspan_src = decltype(m);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        auto sub = emu::submdspan(m);
+        using mdspan_sub = decltype(sub);
+
+        static_assert(std::same_as<typename mdspan_src::element_type, typename mdspan_sub::element_type>);
+        static_assert(std::same_as<typename mdspan_src::accessor_type, typename mdspan_sub::accessor_type>);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 4);
+
+        EXPECT_EQ(m.data_handle(), sub.data_handle());
+    }
+
+    TEST(SubMdSpan, KeelWholeHostDeductionGuide)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::host::mdspan m(data, 3, 4);
+        using mdspan_src = decltype(m);
+
+        EXPECT_EQ(m.rank(), 2);
+        EXPECT_EQ(m.extent(0), 3);
+        EXPECT_EQ(m.extent(1), 4);
+
+        // rely on deduction guide but specify host mdspan
+        emu::host::mdspan sub = emu::submdspan(m);
+        using mdspan_sub = decltype(sub);
+
+        static_assert(std::same_as<typename mdspan_src::element_type, typename mdspan_sub::element_type>);
+        static_assert(std::same_as<typename mdspan_src::accessor_type, typename mdspan_sub::accessor_type>);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 4);
+
+        EXPECT_EQ(m.data_handle(), sub.data_handle());
+    }
+
+    TEST(SubMdSpan, KeelWholeMdcontainer)
+    {
+        auto con = emu::make_mdcontainer<int>(std::array{2,3,2});
+
+        EXPECT_EQ(con.rank(), 3);
+        EXPECT_EQ(con.use_count(), 1);
+
+        auto sub = emu::submdcontainer(con);
+
+        EXPECT_EQ(sub.rank(), 3);
+        EXPECT_EQ(con.use_count(), 2);
+        EXPECT_EQ(sub.use_count(), 2);
+    }
+
+    TEST(SubMdSpan, KeelWholeMdcontainerDeductionGuide)
+    {
+        auto con = emu::make_mdcontainer<int>(std::array{2,3,2});
+
+        EXPECT_EQ(con.rank(), 3);
+        EXPECT_EQ(con.use_count(), 1);
+
+        emu::mdcontainer sub = emu::submdcontainer(con);
+
+        EXPECT_EQ(sub.rank(), 3);
+        EXPECT_EQ(con.use_count(), 2);
+        EXPECT_EQ(sub.use_count(), 2);
+    }
+
+    TEST(SubMdSpan, KeelWholeMdcontainerHost)
+    {
+        auto con = emu::host::make_mdcontainer<int>(std::array{2,3,2});
+
+        EXPECT_EQ(con.rank(), 3);
+        EXPECT_EQ(con.use_count(), 1);
+
+        auto sub = emu::submdcontainer(con);
+
+        static_assert(std::same_as<typename decltype(con)::element_type, typename decltype(sub)::element_type>);
+        static_assert(std::same_as<typename decltype(con)::accessor_type, typename decltype(sub)::accessor_type>);
+
+        EXPECT_EQ(sub.rank(), 3);
+        EXPECT_EQ(con.use_count(), 2);
+        EXPECT_EQ(sub.use_count(), 2);
+    }
+
+    TEST(SubMdSpan, MdcontainerUsingSub)
+    {
+        auto con = emu::make_mdcontainer<int>(std::array{2,3,2});
+
+        EXPECT_EQ(con.rank(), 3);
+        EXPECT_EQ(con.use_count(), 1);
+
+        auto sub = emu::sub(con, 0);
+
+        static_assert(emu::cpts::mdcontainer<decltype(sub)>);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(con.use_count(), 2);
+        EXPECT_EQ(sub.use_count(), 2);
+    }
+
+    TEST(SubMdSpan, SubButShort)
+    {
+        auto con = emu::make_mdcontainer<int>(std::array{3,4,5,6});
+
+        EXPECT_EQ(con.rank(), 4);
+        EXPECT_EQ(con.use_count(), 1);
+
+        emu::mdcontainer sub = emu::sub(con, 0, emu::sl(1, 3), emu::full, emu::sl(0, 6, 2));
+
+        EXPECT_EQ(sub.rank(), 3);
+        EXPECT_EQ(sub.extent(0), 2);
+        EXPECT_EQ(sub.extent(1), 5);
+        EXPECT_EQ(sub.extent(2), 3);
+
+        EXPECT_EQ(con.use_count(), 2);
+        EXPECT_EQ(sub.use_count(), 2);
+
+    }
+
+} // namespace

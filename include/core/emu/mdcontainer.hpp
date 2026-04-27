@@ -25,15 +25,7 @@ namespace emu
             AccessorPolicy
         >
     {
-        using base = emu::detail::basic_mdcontainer<T, Extents, LayoutPolicy, AccessorPolicy>;
-
-        using base::base;
-
-        constexpr mdcontainer() noexcept = default;
-
-        friend constexpr void swap(mdcontainer& x, mdcontainer& y) noexcept {
-            swap(static_cast<base&>(x), static_cast<base&>(y));
-        }
+        EMU_DELEGATE_MDCONTAINER_CONSTRUCTORS_AND_SWAP(mdcontainer, emu::detail::basic_mdcontainer, T, Extents, LayoutPolicy, AccessorPolicy);
     };
 
     EMU_DEFINE_MDCONTAINER_DEDUCTION_GUIDES(mdcontainer);

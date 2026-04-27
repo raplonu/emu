@@ -16,7 +16,7 @@ class EmuConan(ConanFile):
 
     settings = 'os', 'compiler', 'build_type', 'arch'
 
-    exports_sources = 'CMakeLists.txt', 'include/*', 'src/*', 'test/*', 'cmake/*'
+    exports_sources = 'CMakeLists.txt', 'include/*', 'src/*', 'test/*', 'cmake/*', 'test_package/*'
 
     # Generate the logic between shared and fPic
     implements = ['auto_shared_fpic']
@@ -91,8 +91,6 @@ class EmuConan(ConanFile):
         cmake.configure()
         cmake.build()
 
-        cmake.test()
-
     def package(self):
         copy(self, 'LICENSE', self.source_folder, os.path.join(self.package_folder, 'licenses'))
 
@@ -126,7 +124,7 @@ class EmuConan(ConanFile):
             self.cpp_info.components['cuda'].libdirs = [lib_location]
             self.cpp_info.components['cuda'].requires = [
                 'core',
-                'nv-cccl::nv-cccl',
+                'cccl::cccl',
             ]
             #TODO: check if FMT_USE_CONSTEXPR is still needed to use {fmt} in .cu files
             self.cpp_info.components['cuda'].defines = ['EMU_CUDA', 'FMT_USE_CONSTEXPR=1']

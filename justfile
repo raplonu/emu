@@ -17,8 +17,8 @@ configure *args:
 build build_type="release":
     cmake --build --preset "conan-{{build_type}}"
 
-verify_header build_type="release":
-    cmake --preset "conan-{{build_type}}" --fresh -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON
+verify_header build_type="release" configure_type="default":
+    cmake --preset "conan-{{configure_type}}" --fresh -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON
     cmake --build --preset "conan-{{build_type}}" --target all_verify_header_sets
 
 fix_include build_type="release":
@@ -40,7 +40,7 @@ test build_type="release":
 # Clean build directory
 @clean:
     just unregister
-    rm -rf                                  \
+    rm -vrf                                  \
         build                               \
         CMakeUserPresets.json               \
         test_package/build                  \

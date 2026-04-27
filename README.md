@@ -16,11 +16,18 @@
 `emu` requires `cmake` and `conan` to install dependencies and build.
 Also, we recommend to use `just` to simplify the build process.
 
-> Note: `conan` requires some configuration to work properly. See our [guide](https://github.com/raplonu/cosmic-center-index) or simply run:
+## Installation
+
+To use `emu`, we recommend to install it using `conan` and the conan cosmic repository.
 
 ```bash
-curl -sS https://raw.githubusercontent.com/raplonu/cosmic-center-index/refs/heads/main/install.sh | bash
+pip install conan
+conan remote add cosmic https://gitlab.obspm.fr/api/v4/projects/5071/packages/conan
 ```
+
+> Note: For more information about cosmic repository, see: [gitlab.obspm.fr/cosmic/tools/cosmic-center-index](gitlab.obspm.fr/cosmic/tools/cosmic-center-index)
+
+Then you can consume it in a `conanfile.txt` or a `conanfile.py`.
 
 ## Build
 

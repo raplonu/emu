@@ -248,6 +248,11 @@ namespace cpts
         }
 
         auto operator<=>(const capsule&) const = default;
+
+        friend constexpr void swap(capsule& x, capsule& y) noexcept {
+            using std::swap;
+            swap(x.holder, y.holder);
+        }
     };
 
     /**

@@ -96,6 +96,7 @@ target_sources(emucore
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/mdspan.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/numeric_type.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/tensor_traits.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/submdspan.hpp
 )
 
 set_target_properties(emucore PROPERTIES

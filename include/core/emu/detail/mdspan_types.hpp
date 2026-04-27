@@ -115,43 +115,7 @@ namespace cpts
     // the only thing that determine a layout is the inner mapping type.
     concept layout = mapping< typename T::template mapping<std::experimental::extents<std::size_t>> >;
 
-
 } // namespace cpts
-
-    /**
-     * @brief Select a submdspan from a mdspan. It return the template same type as the input mdspan.
-     *
-     * Contrary to stdex::submdspan this function does not requires to provide the full_extent for the non selected dimensions.
-     *
-     * @tparam MdSpan
-     * @tparam SliceSpecifiers
-     * @param src
-     * @param slices
-     * @return sub MdSpan
-     */
-    template<
-        template<typename, typename, typename, typename> class MdSpan,
-        typename T,
-        typename Extents,
-        typename LayoutPolicy,
-        typename AccessorPolicy,
-        class... SliceSpecifiers
-    >
-    constexpr auto submdspan(
-        const MdSpan<T, Extents, LayoutPolicy, AccessorPolicy> &src, SliceSpecifiers... slices)
-    {
-
-        return [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-            auto res = stdex::submdspan(src, slices..., ((void)Is, full_extent)...);
-
-            return MdSpan(
-                res.data_handle(),
-                res.mapping(),
-                res.accessor()
-            );
-
-        } (std::make_index_sequence<Extents::rank() - sizeof...(SliceSpecifiers)>{});
-    }
 
     template<typename LayoutPolicy> inline const char* layout_name() { return "unknow"; }
 
@@ -350,3 +314,15 @@ struct fmt::formatter<emu::detail::stride_t<Mapping>>
         return it;
     }
 };
+
+#define EMU_DELEGATE_MDSPAN_CONSTRUCTORS_AND_SWAP(mdspan_type, base_type, ...)                                                      \
+    using base = base_type<__VA_ARGS__>;                                                                                            \
+    using base::base;                                                                                                               \
+    constexpr mdspan_type() noexcept(::std::is_nothrow_default_constructible_v<base>) = default;                                    \
+    template<typename OtherElementType, typename OtherExtents, typename OtherLayoutPolicy, typename OtherAccessor>                  \
+    requires ::std::convertible_to<const typename OtherLayoutPolicy::template mapping<OtherExtents>&, typename base::mapping_type>  \
+          && ::std::convertible_to<const OtherAccessor&, typename base::accessor_type>                                              \
+    constexpr mdspan_type(const base_type<OtherElementType, OtherExtents, OtherLayoutPolicy, OtherAccessor>& other) noexcept        \
+        : base(other.data_handle(), other.mapping(), other.accessor())                                                              \
+    {}                                                                                                                              \
+    friend constexpr void swap(mdspan_type& x, mdspan_type& y) noexcept { swap(static_cast<base&>(x), static_cast<base&>(y)); }

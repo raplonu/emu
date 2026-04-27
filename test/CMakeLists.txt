@@ -29,6 +29,7 @@ add_executable(emucoretest
     src/core/detail/dlpack_types_test.cpp
     src/core/string_test.cpp
     src/core/tensor_traits_test.cpp
+    src/core/submdspan_test.cpp
 )
 
 target_link_libraries(emucoretest PRIVATE
@@ -48,6 +49,7 @@ if (emu_build_cuda)
         src/cuda/cuda/memory_test.cpp
         src/cuda/cuda/stream_test.cpp
         src/cuda/cuda/event_test.cpp
+        src/cuda/cuda/submdspan_test.cpp
     )
 
     target_link_libraries(emucudatest PRIVATE
