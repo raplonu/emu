@@ -71,6 +71,7 @@ if (emu_build_python_test)
         src/python/pybind11/cast/mdspan_test.cpp
         src/python/pybind11/cast/mdcontainer_test.cpp
         src/python/pybind11/cast/cstring_view_test.cpp
+        src/python/pybind11/capsule_test.cpp
         src/python/pybind11/format_test.cpp
     )
 
