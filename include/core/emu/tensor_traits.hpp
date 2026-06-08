@@ -6,6 +6,7 @@
 #include <emu/mdspan.hpp>
 
 #include <ranges>
+#include <span>
 
 namespace emu
 {
@@ -50,7 +51,7 @@ namespace cpts
     {
         using type = rm_cvref<MdSpan>;
 
-        static constexpr std::size_t rank = type::rank();
+        static constexpr size_t rank = type::rank();
 
         using extents_type = typename type::extents_type;
         using layout_type = typename type::layout_type;
@@ -104,7 +105,7 @@ namespace cpts
         static constexpr bool is_always_exhaustive(const MdSpan& mdspan) { return mdspan.is_always_exhaustive(); }
         static constexpr bool is_always_strided(const MdSpan& mdspan) { return mdspan.is_always_strided(); }
 
-        static constexpr std::size_t required_span_size(const MdSpan& mdspan) {
+        static constexpr size_t required_span_size(const MdSpan& mdspan) {
             return mdspan.required_span_size();
         }
     };
@@ -121,7 +122,7 @@ namespace cpts
              and std::ranges::sized_range<Range>
     struct tensor_traits<Range>
     {
-        static constexpr std::size_t rank = 1;
+        static constexpr size_t rank = 1;
 
         using extents_type = dims<rank>;
         using layout_type = layout_right;
@@ -131,9 +132,9 @@ namespace cpts
         using element_type = rm_ref<typename std::ranges::range_reference_t<Range>>;
         using value_type = typename std::ranges::range_value_t<Range>;
 
-        using index_type = std::size_t;
-        using size_type = std::size_t;
-        using rank_type = std::size_t;
+        using index_type = size_t;
+        using size_type = size_t;
+        using rank_type = size_t;
 
         using accessor_type = detail::accessor_type_or<rm_cvref<Range>, default_accessor<element_type>>;
 
@@ -179,7 +180,7 @@ namespace cpts
         static constexpr bool is_always_exhaustive(const Range&) { return true; }
         static constexpr bool is_always_strided(const Range&) { return true; }
 
-        static constexpr std::size_t required_span_size(const Range& range) {
+        static constexpr size_t required_span_size(const Range& range) {
             return size(range);
         }
     };
@@ -224,5 +225,16 @@ namespace spe
 
     template<typename T>
     using mdspan_type_t = decltype(as_tensor(std::declval<T>()));
+
+    inline size_t required_span_size(std::span<const size_t> extents, std::span<const size_t> strides = {}) {
+        size_t size = 1;
+        for (size_t i = 0; i < extents.size(); ++i) {
+            if (strides.empty())
+                size *= extents[i];
+            else
+                size += (extents[i] - 1) * strides[i];
+        }
+        return size;
+    }
 
 } // namespace emu

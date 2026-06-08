@@ -112,5 +112,26 @@ namespace
 
     }
 
+    TEST(TensorTraits, RequiredSpanSize)
+    {
+        using emu::required_span_size;
+
+        // Rank 0 (no extents): a single scalar element.
+        EXPECT_EQ(required_span_size({}), 1u);
+
+        // Without strides: the product of the extents (fully packed layout).
+        EXPECT_EQ(required_span_size(std::array<size_t, 3>{2, 3, 4}), 24u);
+        EXPECT_EQ(required_span_size(std::array<size_t, 2>{0, 5}), 0u);
+
+        // With strides: 1 + sum((extent[i] - 1) * stride[i]).
+        const std::array<size_t, 2> extents{2, 3};
+
+        // Row-major, fully packed: matches the strideless product above.
+        EXPECT_EQ(required_span_size(extents, std::array<size_t, 2>{3, 1}), 6u);
+
+        // Row-major with row padding: the last row only needs 3 of its 4 slots.
+        EXPECT_EQ(required_span_size(extents, std::array<size_t, 2>{4, 1}), 7u);
+    }
+
 
 } // namespace
