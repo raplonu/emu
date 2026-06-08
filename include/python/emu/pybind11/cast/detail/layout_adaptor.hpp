@@ -197,24 +197,47 @@ namespace emu::cast::detail
             return mapping_type{Extents{dynamic_shape}, dynamic_strides};
         }
 
-        static optional<mapping_type> mapping_from(py::dict /* array_interface */) noexcept
+        static optional<mapping_type> mapping_from(py::dict array_interface) noexcept
         {
-            //TODO: implement
-            fmt::print(stderr, "WARNING: {} not implemented!\n", __PRETTY_FUNCTION__);
+            std::array<size_t, Extents::rank_dynamic()> dynamic_shape;
+            std::array<size_t, Extents::rank()> dynamic_strides;
+            auto it_shape = dynamic_shape.rbegin();
 
-            return nullopt;
-            // std::array<std::size_t, Extents::rank_dynamic()> dynamic_shape;
-            // std::array<std::size_t, Extents::rank()> dynamic_strides;
-            // auto it_shape = dynamic_shape.rbegin();
+            auto shape = array_interface["shape"].cast<py::sequence>();
 
-            // for(auto i = 0; i < Extents::rank(); ++i) {
-            //     EMU_TRUE_OR_RETURN_NULLOPT(buffer_info.strides[i] > 0);
-            //     if(Extents::static_extent(i) == std::dynamic_extent)
-            //         *(it_shape++) = buffer_info.shape[i];
-            //     dynamic_strides[i] = buffer_info.strides[i] / sizeof(ElementType);
-            // }
+            py::sequence strides;
+            size_t stride_size = 0;
 
-            // return mapping_type{Extents{dynamic_shape}, dynamic_strides};
+            if (array_interface.contains("strides"))
+                if (py::object s = array_interface["strides"]; !s.is_none()) {
+                    strides = s.cast<py::sequence>();
+                    stride_size = strides.size();
+                }
+
+            EMU_TRUE_OR_RETURN_NULLOPT(stride_size == Extents::rank() or stride_size == 0);
+
+            // Missing strides means C-contiguous (row-major), per the array interface specification.
+            size_t default_stride = 1;
+
+            for(int i = Extents::rank() - 1; i >= 0; --i) {
+                auto current_shape = shape[i].cast<size_t>();
+
+                EMU_ASSIGN_EXTENT_IF_DYNAMIC_OR_CHECK_STATIC(Extents::static_extent(i), current_shape, *(it_shape++));
+
+                if (stride_size != 0) {
+                    auto current_stride = strides[i].cast<size_t>();
+
+                    EMU_TRUE_OR_RETURN_NULLOPT(current_stride > 0);
+                    EMU_TRUE_OR_RETURN_NULLOPT(current_stride % sizeof(ElementType) == 0);
+
+                    dynamic_strides[i] = current_stride / sizeof(ElementType);
+                } else {
+                    dynamic_strides[i] = default_stride;
+                    default_stride *= current_shape;
+                }
+            }
+
+            return mapping_type{Extents{dynamic_shape}, dynamic_strides};
         }
     };
 
