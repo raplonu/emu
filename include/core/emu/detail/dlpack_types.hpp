@@ -170,34 +170,42 @@ namespace dtype
     // Most of them are fully supported by DLPack.
     // The exception are the types with bits >= 256.
 
-    constexpr data_type_ext_t boolean = {kDLBool, 1, 1};
+    inline constexpr data_type_ext_t boolean = {kDLBool, 1, 1};
 
-    constexpr data_type_ext_t int8   = {kDLInt, 8, 1};
-    constexpr data_type_ext_t int16  = {kDLInt, 16, 1};
-    constexpr data_type_ext_t int32  = {kDLInt, 32, 1};
-    constexpr data_type_ext_t int64  = {kDLInt, 64, 1};
-    constexpr data_type_ext_t int128 = {kDLInt, 128, 1};
+    inline constexpr data_type_ext_t int8   = {kDLInt, 8, 1};
+    inline constexpr data_type_ext_t int16  = {kDLInt, 16, 1};
+    inline constexpr data_type_ext_t int32  = {kDLInt, 32, 1};
+    inline constexpr data_type_ext_t int64  = {kDLInt, 64, 1};
+    inline constexpr data_type_ext_t int128 = {kDLInt, 128, 1};
 
-    constexpr data_type_ext_t uint8   = {kDLUInt, 8, 1};
-    constexpr data_type_ext_t uint16  = {kDLUInt, 16, 1};
-    constexpr data_type_ext_t uint32  = {kDLUInt, 32, 1};
-    constexpr data_type_ext_t uint64  = {kDLUInt, 64, 1};
-    constexpr data_type_ext_t uint128 = {kDLUInt, 128, 1};
+    inline constexpr data_type_ext_t uint8   = {kDLUInt, 8, 1};
+    inline constexpr data_type_ext_t uint16  = {kDLUInt, 16, 1};
+    inline constexpr data_type_ext_t uint32  = {kDLUInt, 32, 1};
+    inline constexpr data_type_ext_t uint64  = {kDLUInt, 64, 1};
+    inline constexpr data_type_ext_t uint128 = {kDLUInt, 128, 1};
 
-    constexpr data_type_ext_t float8   = {kDLFloat, 8, 1};
-    constexpr data_type_ext_t float16  = {kDLFloat, 16, 1};
-    constexpr data_type_ext_t float32  = {kDLFloat, 32, 1};
-    constexpr data_type_ext_t float64  = {kDLFloat, 64, 1};
-    constexpr data_type_ext_t float128 = {kDLFloat, 128, 1};
+    inline constexpr data_type_ext_t float8   = {kDLFloat, 8, 1};
+    inline constexpr data_type_ext_t float16  = {kDLFloat, 16, 1};
+    inline constexpr data_type_ext_t float32  = {kDLFloat, 32, 1};
+    inline constexpr data_type_ext_t float64  = {kDLFloat, 64, 1};
+    inline constexpr data_type_ext_t float128 = {kDLFloat, 128, 1};
 
-    constexpr data_type_ext_t bfloat16 = {kDLBfloat, 16, 1};
+    inline constexpr data_type_ext_t bfloat16 = {kDLBfloat, 16, 1};
 
-    constexpr data_type_ext_t complex32  = {kDLComplex, 32, 1};
-    constexpr data_type_ext_t complex64  = {kDLComplex, 64, 1};
-    constexpr data_type_ext_t complex128 = {kDLComplex, 128, 1};
-    constexpr data_type_ext_t complex256 = {kDLComplex, 256, 1};
+    inline constexpr data_type_ext_t complex32  = {kDLComplex, 32, 1};
+    inline constexpr data_type_ext_t complex64  = {kDLComplex, 64, 1};
+    inline constexpr data_type_ext_t complex128 = {kDLComplex, 128, 1};
+    inline constexpr data_type_ext_t complex256 = {kDLComplex, 256, 1};
 
 } // namespace dtype
+
+namespace spe
+{
+
+    template<typename T>
+    struct device_type_of_accessor;
+
+} // namespace spe
 
 } // namespace emu::dlpack
 

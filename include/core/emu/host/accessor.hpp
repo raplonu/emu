@@ -2,6 +2,7 @@
 
 #include <type_traits>
 #include <emu/detail/mdspan_types.hpp>
+#include <emu/detail/dlpack_types.hpp>
 
 // Try to include CUDA accessor if available
 // Do not rely on `EMU_CUDA` macro as it can be defined but user may still only use emu::core target.
@@ -164,5 +165,16 @@ namespace cpts
     concept host_accessible = is_host_accessible_v<T>;
 
 } // namespace cpts
+
+namespace dlpack::spe
+{
+
+        template<typename T>
+        struct device_type_of_accessor<host::accessor<T>>
+        {
+            constexpr static auto value = emu::dlpack::device_type_t::kDLCPU;
+        };
+
+} // namespace dlpack::spe
 
 } // namespace emu

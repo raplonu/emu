@@ -44,7 +44,7 @@ namespace emu_test
 } // namespace emu_test
 
 template <>
-constexpr bool emu::spe::enable_relocatable_owning_range<emu_test::shared_vector> = true;
+constexpr inline bool emu::spe::enable_relocatable_owning_range<emu_test::shared_vector> = true;
 
 namespace emu_test
 {

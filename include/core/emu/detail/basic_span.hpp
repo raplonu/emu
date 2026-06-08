@@ -208,7 +208,7 @@ namespace detail
     // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
 
     template <typename NewType, cpts::span SpanType>
-        requires std::same_as<typename SpanType::element_type, byte>
+        requires std::same_as<typename SpanType::value_type, byte>
     constexpr auto as_t(SpanType sp) noexcept
     {
         auto* data = reinterpret_cast<NewType *>(sp.data());

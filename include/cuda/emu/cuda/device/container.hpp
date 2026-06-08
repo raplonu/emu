@@ -34,7 +34,7 @@ namespace emu::cuda::device
 
         template<typename OT, size_t OExtent>
         constexpr auto actual_from_base(const std::span<OT, OExtent>& sp) const noexcept {
-            return container(sp.data(), sp.size(), capsule());
+            return container<OT, OExtent>(sp.data(), sp.size(), capsule());
         }
     };
 

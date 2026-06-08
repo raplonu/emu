@@ -164,7 +164,8 @@ namespace detail
          * @param range The contiguous range.
          */
         template<typename Range>
-            requires (cpts::contiguous_sized_range<rm_cvref<Range>>)
+            requires (not cpts::container<Range>)
+                 and (cpts::contiguous_sized_range<rm_cvref<Range>>)
                  and (cpts::not_derived_from<rm_cvref<Range>, basic_container>)
                  and (std::ranges::borrowed_range<Range> or is_const<element_type> or cpts::relocatable_owning_range<Range>)
             explicit (extent != dynamic_extent)
@@ -296,7 +297,7 @@ namespace detail
         template< std::size_t Offset,
               std::size_t Count = dynamic_extent >
         constexpr auto subcontainer() const noexcept {
-            return actual_from_base(span_type::template subspan<Offset, Count>());
+            return self().actual_from_base(span_type::template subspan<Offset, Count>());
         }
 
         /**
@@ -307,7 +308,7 @@ namespace detail
          */
         constexpr auto subcontainer( size_type offset,
                  size_type count = dynamic_extent ) const noexcept {
-            return actual_from_base(span_type::subspan(offset, count));
+            return self().actual_from_base(span_type::subspan(offset, count));
         }
 
         /**
@@ -364,6 +365,18 @@ namespace detail
     //It must be provided by alias partial specialization. Then `void` will be replaced by the actual accessor policy.
 
 } // namespace detail
+
+    // template <typename NewType, cpts::container ContainerType>
+    //     requires std::same_as<typename ContainerType::element_type, byte>
+    // constexpr auto as_t(ContainerType sp) noexcept
+    // {
+    //     auto* data = reinterpret_cast<NewType *>(sp.data());
+    //     auto size = sp.size_bytes() / sizeof(NewType);
+
+    //     auto res = std::span(data, size);
+
+    //     return sp.actual_from_base( res );
+    // }
 
 } // namespace emu
 

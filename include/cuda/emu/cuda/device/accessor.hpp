@@ -1,8 +1,12 @@
 #pragma once
 
 #include <cuda/mdspan>
+#include <emu/dlpack.hpp>
 
-namespace emu::cuda
+namespace emu
+{
+
+namespace cuda
 {
 
 namespace device
@@ -25,5 +29,17 @@ namespace cpts
 
 } // namespace cpts
 
+} // namespace cuda
 
-} // namespace emu::cuda
+namespace dlpack::spe
+{
+
+        template<typename T>
+        struct device_type_of_accessor<cuda::device::accessor<T>>
+        {
+            constexpr static auto value = emu::dlpack::device_type_t::kDLCUDA;
+        };
+
+} // namespace dlpack::spe
+
+} // namespace emu

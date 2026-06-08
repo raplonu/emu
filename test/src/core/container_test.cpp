@@ -220,5 +220,23 @@ namespace
         EXPECT_EQ(con.size(), 5);
     }
 
+    TEST(Container, ContainerConversion)
+    {
+
+
+        const auto container_int = emu::make_container<int>(5);
+
+        const auto container_byte = emu::as_bytes(container_int);
+
+        EXPECT_EQ(container_byte.size(), container_int.size_bytes());
+        EXPECT_EQ(container_byte.data(), reinterpret_cast<const std::byte*>(container_int.data()));
+
+        const auto new_container_int = emu::as_t<const int>(container_byte);
+
+        EXPECT_EQ(new_container_int.size(), container_int.size());
+        EXPECT_EQ(new_container_int.data(), container_int.data());
+
+    }
+
 
 } // namespace

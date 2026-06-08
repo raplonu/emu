@@ -296,4 +296,18 @@ REGISTER_TYPED_TEST_SUITE_P(
         EXPECT_THAT(str, StartsWith("mdspan<int, [dyn, dyn, dyn], C/right>"));
     }
 
+    TEST(MdContainer, submdcontainer)
+    {
+        auto con = emu::make_mdcontainer<int>(std::array{2,3,2});
+
+        EXPECT_EQ(con.rank(), 3);
+        EXPECT_EQ(con.use_count(), 1);
+
+        auto sub = emu::submdcontainer(con, 0);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(con.use_count(), 2);
+        EXPECT_EQ(sub.use_count(), 2);
+    }
+
 } // namespace
