@@ -152,6 +152,23 @@ REGISTER_TYPED_TEST_SUITE_P(
         check(con, size, cpt, ptr, dims);
     };
 
+    template<typename T, size_t ... Exts>
+    void test_construct_7(){
+        const int cpt = 0; // No capsule: the container does not own the data.
+        constexpr std::size_t d = sizeof...(Exts);
+        const size_t size = (1 * ... * Exts);
+        auto dims = std::array{Exts...};
+
+        std::vector<T> v(size, 1);
+        T * ptr = v.data();
+
+        const emu::extents ext_t(Exts...);
+        const emu::mdspan<T, emu::dims<d>> other(ptr, ext_t);
+        emu::mdcontainer<T, emu::dims<d>> con(other);
+
+        check(con, size, cpt, ptr, dims);
+    };
+
 
     TEST(MdContainer, Constructors)
     {
@@ -191,6 +208,12 @@ REGISTER_TYPED_TEST_SUITE_P(
         //     test_construct_6<int,2,3>();
         //     test_construct_6<int,2,3,2>();
         // }
+        {
+            // (7) from a raw stdex::mdspan
+            test_construct_7<int,2>();
+            test_construct_7<int,2,3>();
+            test_construct_7<int,2,3,2>();
+        }
     }
 
     template<typename T, size_t... Exts>
