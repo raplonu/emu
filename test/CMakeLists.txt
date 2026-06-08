@@ -82,6 +82,7 @@ if (emu_build_python_test)
             src/python/pybind11/cast/cuda_device_mdspan_test.cpp
             src/python/pybind11/cast/cuda/stream_test.cpp
             src/python/pybind11/cast/cuda/event_test.cpp
+            src/python/pybind11/cast/cuda/device_test.cpp
         )
     endif()
 

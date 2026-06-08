@@ -2,6 +2,7 @@
 
 #include <emu/cuda.hpp>
 
+#include <pybind11/pybind11.h>
 #include <pybind11/cast.h>
 
 
@@ -13,6 +14,10 @@ namespace detail
     template<>
     struct type_caster< ::emu::cuda::device_ref >
     {
+        constexpr type_caster() noexcept
+            : value(0)
+        {}
+
         PYBIND11_TYPE_CASTER(::emu::cuda::device_ref, const_name("cuda::device"));
 
         bool load(handle src, bool convert) {
