@@ -286,8 +286,24 @@ namespace detail
         )
         basic_mdcontainer( const basic_mdcontainer<OtherElementType, OtherExtents,
                              OtherLayoutPolicy, OtherAccessor>& other )
-            : mdspan_type(static_cast<const mdspan_type&>(other))
+            : mdspan_type(other.data_handle(), other.mapping(), other.accessor())
             , capsule_base(other.capsule())
+        {}
+
+        template< typename OtherElementType, typename OtherExtents,
+                  typename OtherLayoutPolicy, typename OtherAccessor,
+                  typename OMapping = typename OtherLayoutPolicy::template mapping<OtherExtents> >
+        constexpr explicit(
+            not std::is_convertible_v<
+                const OMapping&,
+                mapping_type
+            >
+            or not std::is_convertible_v<const OtherAccessor&, accessor_type>
+        )
+        basic_mdcontainer( const stdex::mdspan<OtherElementType, OtherExtents,
+                             OtherLayoutPolicy, OtherAccessor>& other )
+            : mdspan_type( other )
+            , capsule_base()
         {}
 
         template< typename OtherElementType, typename OtherExtents,
