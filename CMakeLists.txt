@@ -144,6 +144,7 @@ if (emu_build_cuda)
 
     target_sources(emucuda
         PRIVATE
+            src/cuda/cuda/device.cpp
             src/cuda/cuda/error.cpp
             src/cuda/cuda/pointer.cpp
             # src/cuda/cufft.cpp

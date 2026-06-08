@@ -14,30 +14,16 @@ namespace emu::cuda
 namespace detail
 {
 
-    inline device_id get_current()
-    {
-        device_id device_id;
-        EMU_CHECK_OR_THROW_WHAT(cudaGetDevice(&device_id),
-                                "Failed to get current CUDA device ID");
-        return device_id;
-    }
+    device_id get_current();
 
-    inline void set_current(device_id device_id)
-    {
-        EMU_CHECK_OR_THROW_WHAT(cudaSetDevice(device_id),
-                                "Failed to set current CUDA device ID");
-    }
+    void set_current(device_id device_id);
 
 } // namespace detail
 
 
-    inline device_ref current_device() {
-        return device_ref(detail::get_current());
-    }
+    device_ref current_device();
 
-    inline void set_current(device_ref device) {
-        detail::set_current(device.get());
-    }
+    void set_current(device_ref device);
 
     template<typename Fn>
     auto set_current_and_invoke(device_ref device, Fn&& fn) -> decltype(fn()) {
