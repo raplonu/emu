@@ -24,6 +24,9 @@ namespace emu
     {
         success = 0,
 
+        managed_object_not_found,
+        managed_object_already_exists,
+
         dlpack_rank_mismatch,
         dlpack_type_mismatch,
         dlpack_strides_not_supported,
@@ -71,6 +74,7 @@ namespace emu
     [[noreturn]] void throw_error( std::error_code e, const std::string& what_arg );
 
     unexpected<std::error_code> make_unexpected( std::errc e );
+
     [[noreturn]] void throw_error( std::errc e );
     [[noreturn]] void throw_error( std::errc e, const std::string& what_arg );
 
@@ -94,6 +98,9 @@ namespace detail
     };
 
 } // namespace detail
+
+    template<typename T>
+    using flat_result = std::conditional_t<cpts::specialization_of<T, expected>, T, result<T> >;
 
     inline detail::pretty_error_code pretty(std::error_code ec) noexcept {
         return {ec};
@@ -141,7 +148,7 @@ do {                              \
 
 #define EMU_RETURN_EC_LOG(ec, ...) \
 do {                               \
-    EMU_COLD_LOGGER(__VA_ARGS__);  \
+    EMU_ERROR_LOGGER(__VA_ARGS__);  \
     using ::emu::make_error_code;  \
     return make_error_code(ec);    \
 } while (false)
@@ -165,7 +172,7 @@ do {                                                    \
 
 #define EMU_RETURN_UN_EC_LOG(ec, ...)                   \
 do {                                                    \
-    EMU_COLD_LOGGER(__VA_ARGS__);                       \
+    EMU_ERROR_LOGGER(__VA_ARGS__);                       \
     using ::emu::make_error_code;                       \
     return ::emu::make_unexpected(make_error_code(ec)); \
 } while (false)
@@ -180,10 +187,10 @@ do {                                                    \
  * }
  * @endcode
  */
-#define EMU_THROW(ec)                               \
+#define EMU_THROW(ec)                           \
 do {                                            \
     using ::emu::throw_error;                   \
-    [&] () EMU_NOINLINE { throw_error(ec); }(); \
+    [&] [[noreturn]] () EMU_NOINLINE { throw_error(ec); }(); \
 } while (false)
 
 /**
@@ -197,10 +204,10 @@ do {                                            \
  * }
  * @endcode
  */
-#define EMU_THROW_WHAT(ec, ...)                          \
-do {                                                      \
-    using ::emu::throw_error;                             \
-    [&] () EMU_NOINLINE { throw_error(ec, __VA_ARGS__); }(); \
+#define EMU_THROW_WHAT(ec, ...)                              \
+do {                                                         \
+    using ::emu::throw_error;                                \
+    [&] [[noreturn]] () EMU_NOINLINE { throw_error(ec, __VA_ARGS__); }(); \
 } while (false)
 
 
@@ -217,17 +224,17 @@ do {                                                      \
  * @endcode
  */
 #define EMU_TRUE_OR_RETURN_EC(expr, ec) \
-do {                                \
-    if (EMU_UNLIKELY(not (expr))) { \
-        EMU_RETURN_EC(ec);          \
-    }                               \
+do {                                    \
+    if (EMU_UNLIKELY(not (expr))) {     \
+        EMU_RETURN_EC(ec);              \
+    }                                   \
 } while (false)
 
 #define EMU_TRUE_OR_RETURN_EC_LOG(expr, ec, ...) \
-do {                                \
-    if (EMU_UNLIKELY(not (expr))) { \
-        EMU_RETURN_EC_LOG(ec, __VA_ARGS__);          \
-    }                               \
+do {                                             \
+    if (EMU_UNLIKELY(not (expr))) {              \
+        EMU_RETURN_EC_LOG(ec, __VA_ARGS__);      \
+    }                                            \
 } while (false)
 
 /**
@@ -243,17 +250,17 @@ do {                                \
  * @endcode
  */
 #define EMU_TRUE_OR_RETURN_UN_EC(expr, ec) \
-do {                                   \
-    if (EMU_UNLIKELY(not (expr))) {    \
-        EMU_RETURN_UN_EC(ec);          \
-    }                                  \
+do {                                       \
+    if (EMU_UNLIKELY(not (expr))) {        \
+        EMU_RETURN_UN_EC(ec);              \
+    }                                      \
 } while (false)
 
 #define EMU_TRUE_OR_RETURN_UN_EC_LOG(expr, ec, ...) \
-do {                                   \
-    if (EMU_UNLIKELY(not (expr))) {    \
-        EMU_RETURN_UN_EC_LOG(ec, __VA_ARGS__);          \
-    }                                  \
+do {                                                \
+    if (EMU_UNLIKELY(not (expr))) {                 \
+        EMU_RETURN_UN_EC_LOG(ec, __VA_ARGS__);      \
+    }                                               \
 } while (false)
 
 /**
@@ -267,7 +274,7 @@ do {                                   \
  * }
  * @endcode
  */
-#define EMU_TRUE_OR_THROW(expr, ec)     \
+#define EMU_TRUE_OR_THROW(expr, ec) \
 do {                                \
     if (EMU_UNLIKELY(not (expr))) { \
         EMU_THROW(ec);              \
@@ -287,10 +294,10 @@ do {                                \
  * @endcode
  */
 #define EMU_TRUE_OR_THROW_WHAT(expr, ec, ...) \
-do {                                       \
-    if (EMU_UNLIKELY(not (expr))) {        \
-        EMU_THROW_WHAT(ec, __VA_ARGS__);          \
-    }                                      \
+do {                                          \
+    if (EMU_UNLIKELY(not (expr))) {           \
+        EMU_THROW_WHAT(ec, __VA_ARGS__);      \
+    }                                         \
 } while (false)
 
 /**
@@ -306,20 +313,20 @@ do {                                       \
  * }
  * @endcode
  */
-#define EMU_CHECK_OR_RETURN_EC(expr)  \
-do {                              \
-    auto&& status__ = (expr);     \
-    if (EMU_UNLIKELY(status__)) { \
-        EMU_RETURN_EC(status__);  \
-    }                           \
+#define EMU_CHECK_OR_RETURN_EC(expr) \
+do {                                 \
+    auto&& status__ = (expr);        \
+    if (EMU_UNLIKELY(status__)) {    \
+        EMU_RETURN_EC(status__);     \
+    }                                \
 } while (false)
 
-#define EMU_CHECK_OR_RETURN_EC_LOG(expr, ...)  \
-do {                              \
-    auto&& status__ = (expr);     \
-    if (EMU_UNLIKELY(status__)) { \
+#define EMU_CHECK_OR_RETURN_EC_LOG(expr, ...)      \
+do {                                               \
+    auto&& status__ = (expr);                      \
+    if (EMU_UNLIKELY(status__)) {                  \
         EMU_RETURN_EC_LOG(status__, __VA_ARGS__);  \
-    }                           \
+    }                                              \
 } while (false)
 
 /**

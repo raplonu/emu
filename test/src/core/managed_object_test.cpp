@@ -29,6 +29,43 @@ public:
 
 };
 
+struct managed_base : protected emu::managed_object<std::string, managed_base>
+{
+    using base_t = emu::managed_object<std::string, managed_base>;
+    using base_t::s_value_type;
+
+    static auto create_1() -> s_value_type;
+
+    static auto create_2() -> s_value_type;
+
+    virtual ~managed_base() = default;
+
+    virtual int value() const = 0;
+};
+
+struct managed_derived_1 : public managed_base
+{
+    int value() const override { return 1; }
+};
+
+struct managed_derived_2 : public managed_base
+{
+    int value() const override { return 2; }
+};
+
+auto managed_base::create_1() -> s_value_type{
+    return base_t::try_emplace_invoke("derived_1", []() -> managed_base* {
+        return new managed_derived_1();
+    }).first;
+}
+
+auto managed_base::create_2() -> s_value_type{
+    return base_t::try_emplace_invoke("derived_2", []() -> managed_base* {
+        return new managed_derived_2();
+    }).first;
+}
+
+
 namespace
 {
     TEST(ManagedObject, Lifetime)
@@ -77,6 +114,15 @@ namespace
         sp1.reset();
 
         EXPECT_TRUE(flag.destroyed);
+    }
+
+    TEST(ManagedObject, Polymorphic)
+    {
+        auto mb1 = managed_base::create_1();
+        auto mb2 = managed_base::create_2();
+
+        EXPECT_EQ(mb1->value(), 1);
+        EXPECT_EQ(mb2->value(), 2);
     }
 
 } // namespace

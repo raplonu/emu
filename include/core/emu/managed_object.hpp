@@ -1,18 +1,22 @@
 #pragma once
 
 #include <emu/associative_container.hpp>
+#include <emu/error.hpp>
+#include <emu/optional.hpp>
 #include <memory>
 
 namespace emu
 {
 
-namespace detail
+namespace cpts
 {
 
-    template<typename T, typename ...Args>
-    constexpr bool is_constructible_from_tuple_args_v = std::is_constructible_v<T, std::tuple<Args...>>;
+    template<typename Fn, typename RetType, typename ...Args>
+    concept invocable_return_convertible_to = requires(Fn fn, Args&&... args) {
+        { fn(std::forward<Args>(args)...) } -> std::convertible_to<RetType>;
+    };
 
-} // namespace detail
+} // namespace cpts
 
     /**
      * @brief Base class for managed object.
@@ -24,7 +28,8 @@ namespace detail
      * @tparam Value The value type to store.
      */
     template <typename Key, typename Value>
-    class managed_object : public std::enable_shared_from_this<Value> {
+    class managed_object : public std::enable_shared_from_this<Value>
+    {
     public:
         using s_value_type = std::shared_ptr<Value>;
         using w_value_type = std::weak_ptr<Value>;
@@ -56,34 +61,14 @@ namespace detail
             }
         };
 
-        template <typename KKey, typename... Args>
-        static pair_t try_emplace(KKey&& key, Args&&... args) {
-
+        template<typename KKey>
+        static auto get(KKey&& key) -> s_value_type {
             auto& [map, mutex] = ressource();
             std::lock_guard lg(mutex);
 
             auto it = map.find(key);
-            // check if value exist
-            if (it != map.end()) {
-                // check if weak ptr is not expired, should never happen
-                // but retryving the shared ptr force you to perform the check.
-                if (auto s_ptr = it->second.lock(); s_ptr) return {s_ptr, false};
-            }
+            if (it == map.end()) return nullptr;
 
-            auto s_ptr = s_value_type(
-                new Value(EMU_FWD(args)...), deleter{key});
-
-            map.emplace(EMU_FWD(key), s_ptr);
-
-            return {std::move(s_ptr), true};
-        }
-
-        template<typename KKey>
-        static auto get(KKey&& key) {
-            auto& [map, mutex] = ressource();
-
-            auto it = map.find(key);
-            if (it == map.end()) return s_value_type{};
             return it->second.lock();
         }
 
@@ -95,40 +80,90 @@ namespace detail
 
         }
 
-        template<typename KKey, typename Fn>
-            requires std::invocable<Fn> && std::is_convertible_v<std::invoke_result_t<Fn>, Value*>
-        static pair_t find_or_emplace(KKey&& key, Fn && fn)
+        template<typename KKey, cpts::invocable_return_convertible_to<Value*> Fn>
+        static pair_t try_emplace_invoke(KKey&& key, Fn && fn)
         {
             auto& [map, mutex] = ressource();
             std::lock_guard lg(mutex);
 
             auto it = map.find(key);
-            if (it != map.end())
-                return {it->second.lock(), false};
+            if (it != map.end()) {
+                // check if weak ptr is not expired, should never happen
+                // but retreving the shared ptr force you to perform the check.
+                if (auto s_ptr = it->second.lock(); s_ptr) return {s_ptr, false};
+            }
 
             return pair_t{map.emplace(
                 key, s_value_type(fn(), deleter{Key(key)})).first->second, true};
         }
 
-        template<typename KKey, typename Fn>
-            requires std::invocable<Fn> && std::is_convertible_v<std::invoke_result_t<Fn>, Value*>
-        static pair_t emplace_or_throw(KKey&& key, Fn && fn)
+        /**
+         * @brief Try to emplace a new object in the map. If the key already exists and the weak pointer is not expired,
+         * it returns the shared pointer and false. Otherwise, it creates a new object with the provided arguments,
+         * emplace it in the map and return the shared pointer and true.
+         *
+         * @tparam KKey The key type to store the object. It can be different from the Key template parameter, but it should be convertible to it.
+         * @tparam Args The arguments type to create the object. It should be the same as the Value constructor arguments.
+         * @param key The key to store the object.
+         * @param args The arguments to create the object.
+         * @return pair_t The shared pointer to the object and a boolean indicating if the object was created or not.
+         */
+        template <typename KKey, typename... Args>
+        static pair_t try_emplace(KKey&& key, Args&&... args) {
+            return try_emplace_invoke(EMU_FWD(key), [&] () -> Value* {
+                return new Value(EMU_FWD(args)...);
+            });
+        }
+
+        template<typename KKey, cpts::invocable_return_convertible_to<Value*> Fn>
+        static auto emplace_or_error_invoke(KKey&& key, Fn && fn) -> result<s_value_type>
         {
             auto& [map, mutex] = ressource();
             std::lock_guard lg(mutex);
 
             auto it = map.find(key);
-            if (it != map.end())
-                throw std::runtime_error("Key already exists");
+            EMU_TRUE_OR_RETURN_UN_EC(it != map.end(), errc::managed_object_already_exists);
 
-            return pair_t{map.emplace(
-                key, s_value_type(fn(), deleter{Key(key)})).first->second, true};
+            s_value_type res(fn(), deleter{Key(key)});
+
+            map.emplace(key, res);
+
+            return res;
+        }
+
+        template <typename KKey, typename... Args>
+        static auto emplace_or_error(KKey&& key, Args&&... args) -> result<s_value_type> {
+            return emplace_or_error_invoke(EMU_FWD(key), [&] () -> Value* {
+                return new Value(EMU_FWD(args)...);
+            });
+        }
+
+        template<typename KKey, cpts::invocable_return_convertible_to<Value*> Fn>
+        static auto emplace_or_throw_invoke(KKey&& key, Fn && fn) -> s_value_type
+        {
+            return EMU_UNWRAP_RES_OR_THROW(emplace_or_error_invoke(EMU_FWD(key), EMU_FWD(fn)));
+        }
+
+        template <typename KKey, typename... Args>
+        static auto emplace_or_throw(KKey&& key, Args&&... args) -> s_value_type {
+            return EMU_UNWRAP_RES_OR_THROW(emplace_or_error(EMU_FWD(key), EMU_FWD(args)...));
         }
 
     public:
-        s_value_type getptr() { return this->shared_from_this(); }
+        /**
+         * @brief Get the shared pointer to the object.
+         * 
+         * It requires that the Value type inherits from std::enable_shared_from_this which is not
+         * enforced if derived class is not inheriting from managed_object.
+         * 
+         * @return s_value_type 
+         */
+        s_value_type getptr()
+            requires std::is_base_of_v<std::enable_shared_from_this<Value>, Value>
+        {
+            return this->shared_from_this();
+        }
 
     };
-
 
 } // namespace emu

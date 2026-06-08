@@ -9,6 +9,12 @@ namespace emu
             case errc::success:
                 return "success";
 
+            case errc::managed_object_not_found:
+                return "managed object not found";
+            case errc::managed_object_already_exists:
+                return "managed object already exists";
+
+
             case errc::dlpack_rank_mismatch:
                 return "dlpack rank mismatch";
             case errc::dlpack_type_mismatch:

@@ -106,9 +106,9 @@
 
 #include <fmt/color.h>
 
-#define EMU_LOGGER(fmt, ...)                                                           \
-    ::fmt::print(stderr, ::fmt::fg(::fmt::color::red), "{}:{}: ", __FILE__, __LINE__); \
-    ::fmt::print(stderr, ::fmt::fg(::fmt::color::red), fmt, __VA_ARGS__);              \
+#define EMU_LOGGER(COLOR, ...)                                    \
+    ::fmt::print(stderr, ::fmt::fg(COLOR), "{}:{}: ", __FILE__, __LINE__); \
+    ::fmt::print(stderr, ::fmt::fg(COLOR), __VA_ARGS__);          \
     ::fmt::print(stderr, "\n")
 
 #else // ifndef EMU_NO_LOG
@@ -119,8 +119,21 @@
 
 #endif // ifndef EMU_LOGGER
 
+#ifndef NDEBUG // Debug mode
+
+/// In debug mode, this macro will print a message to the console. Otherwise, it will do nothing.
+/// Note: Does not use cold path attribute, as it is expected to be used in hot path for debugging purposes.
+#define EMU_DEBUG_LOGGER(...) EMU_LOGGER(::fmt::color::dodger_blue, __VA_ARGS__)
+
+#else // Release mode
+
+#define EMU_DEBUG_LOGGER(...)
+#endif // NDEBUG
+
 /// EMU_COLD_LOGGER will try to put the logging code away from the hot execution path.
-#define EMU_COLD_LOGGER(...) [&] () EMU_NOINLINE { EMU_LOGGER(__VA_ARGS__); }()
+#define EMU_COLD_LOGGER(COLOR, ...) [&] () EMU_NOINLINE { EMU_LOGGER(COLOR, __VA_ARGS__); }()
+
+#define EMU_ERROR_LOGGER(...) EMU_COLD_LOGGER(::fmt::color::red, __VA_ARGS__)
 
 // ################
 // # truthy macro #
@@ -146,13 +159,6 @@
 /// Return nullopt if condition is false, continue otherwise.
 #define EMU_TRUE_OR_RETURN_NULLOPT( maybe ) EMU_TRUE_OR_RETURN(maybe, ::emu::nullopt)
 
-/// Return unexpected if condition is false, continue otherwise.
-#define EMU_TRUE_OR_RETURN_UNEXPECTED( maybe, unex ) EMU_TRUE_OR_RETURN(maybe, ::emu::unexpected(unex))
-
-/// Return expected error value if it exists, continue otherwise.
-#define EMU_TRUE_OR_RETURN_ERROR( expected ) \
-    EMU_TRUE_OR_RETURN(expected, ::emu::unexpected(::std::move(expected).error()))
-
 // ################
 // # assign macro #
 // ################
@@ -160,7 +166,7 @@
 /// Take a truthy dereferenceable type. If true, dereference,
 /// else return the error type associated. (default is false)
 /// for optional types, will return emu::nullopt
-/// for expected<T, E>, will return the error E
+/// for expected<T, E>, will return the error unexpected<E>
 #define EMU_UNWRAP(maybe)                                                   \
     ({                                                                      \
         auto&& value__ = (maybe);                                           \
@@ -172,7 +178,7 @@
 ({                                                                      \
     auto&& value__ = (maybe);                                           \
     if (EMU_UNLIKELY(not value__)) {                                    \
-        EMU_COLD_LOGGER(__VA_ARGS__);                                   \
+        EMU_ERROR_LOGGER(__VA_ARGS__);                                   \
         return ::emu::unwrap_error(value__);                            \
     }                                                                   \
     *EMU_FWD(value__);                                                  \
@@ -191,21 +197,5 @@
     ({                                               \
         auto&& value__ = (maybe);                    \
         EMU_TRUE_OR_RETURN_NULLOPT(value__);         \
-        *EMU_FWD(value__);                           \
-    })
-
-/// Assign value with dereference if truthy or return unexpected
-#define EMU_UNWRAP_OR_RETURN_UNEXPECTED(maybe, ... )         \
-    ({                                                       \
-        auto&& value__ = (maybe);                            \
-        EMU_TRUE_OR_RETURN_UNEXPECTED(value__, __VA_ARGS__); \
-        *EMU_FWD(value__);                                   \
-    })
-
-/// Assign value with dereference if truthy or return error
-#define EMU_UNWRAP_OR_RETURN_ERROR(expected )        \
-    ({                                               \
-        auto&& value__ = (expected);                 \
-        EMU_TRUE_OR_RETURN_ERROR(value__);           \
         *EMU_FWD(value__);                           \
     })
