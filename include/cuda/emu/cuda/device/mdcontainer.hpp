@@ -3,6 +3,7 @@
 #include <emu/detail/basic_mdcontainer.hpp>
 #include <emu/cuda/device/accessor.hpp>
 #include <emu/cuda/memory.hpp>
+#include <emu/span.hpp>
 
 namespace emu::cuda::device
 {

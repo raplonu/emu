@@ -51,6 +51,7 @@ if (emu_build_cuda)
         src/cuda/cuda/stream_test.cpp
         src/cuda/cuda/event_test.cpp
         src/cuda/cuda/submdspan_test.cpp
+        src/cuda/cuda/device_mdcontainer_test.cpp
     )
 
     target_link_libraries(emucudatest PRIVATE
