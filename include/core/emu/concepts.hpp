@@ -21,6 +21,7 @@ namespace cpts
     // #################
 
     using std::same_as;
+    using std::convertible_to;
 
     template <typename T1, typename T2>
     concept not_same_as = not same_as<T1, T2>;
@@ -59,7 +60,7 @@ namespace cpts
     concept pointer = std::is_pointer_v<T>;
 
     template<typename T>
-    concept truthy = std::convertible_to<T, bool>;
+    concept truthy = convertible_to<T, bool>;
 
     template <typename T>
     concept array = std::is_array_v<T>;

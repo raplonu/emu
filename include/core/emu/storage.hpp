@@ -230,7 +230,7 @@ namespace emu
         }
 
         template<typename T>
-        requires (not std::same_as<T, poly_storage>)
+        requires cpts::not_equivalent<T, poly_storage>
         poly_storage(T&& t):
             buffer_(create(std::forward<T>(t)))
         {}
@@ -253,7 +253,7 @@ namespace emu
         buffer_t buffer_;
     };
 
-    template<std::size_t StorageSize, std::size_t Alignment = alignof(std::max_align_t)>
+    template<std::size_t StorageSize = 3 * sizeof(void*), std::size_t Alignment = alignof(std::max_align_t)>
     using storage = poly_storage<StorageSize, Alignment>;
 
 } // namespace emu
