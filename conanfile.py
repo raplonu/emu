@@ -55,9 +55,6 @@ class EmuConan(ConanFile):
         self.tool_requires('cmake/[>=3.23 <4]')
         self.test_requires('gtest/1.13.0')
 
-    # Cannot be optional (link to the use of cuda or not).
-    python_requires = 'conan_cuda/[>=1 <2]'
-
     def layout(self):
         cmake_layout(self)
         self.cpp.source.components['core'].includedirs = ['include/core']
@@ -66,12 +63,8 @@ class EmuConan(ConanFile):
         self.cpp.source.components['python'].includedirs = ['include/python']
 
         if self.options.cuda:
-            cuda_prop = self.python_requires['conan_cuda'].module.properties()
-
-            self.cpp.source.components['cuda'].includedirs = ['include/cuda', cuda_prop.include]
-            self.cpp.build.components['cuda'].libdirs = [*self.cpp.build.libdirs, cuda_prop.library]
-            self.cpp.build.components['cuda'].system_libs = ['cuda', 'cudart', 'cublas']
-
+            self.cpp.source.components['cuda'].includedirs = ['include/cuda']
+            self.cpp.build.components['cuda'].libdirs = [*self.cpp.build.libdirs]
 
     generators = 'CMakeConfigDeps'
 
