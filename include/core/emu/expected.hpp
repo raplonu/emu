@@ -114,7 +114,7 @@ namespace spe
         if ((expecteds && ...))
             return fn(EMU_FWD(expecteds).value()...);
         else
-            return get_first_error(expecteds...);
+            return unexpected(get_first_error(expecteds...));
     }
 
 
@@ -125,7 +125,7 @@ namespace spe
         if ((expecteds && ...))
             return fn(EMU_FWD(expecteds).value()...);
         else
-            return get_first_error(expecteds...);
+            return unexpected(get_first_error(expecteds...));
     }
 
     template<typename T, typename E>
@@ -165,3 +165,29 @@ struct fmt::formatter<tl::expected<T, E>, Char> : fmt::formatter<T, Char>
             return fmt::format_to(ctx.out(), "unexpected({})", exp.error());
     }
 };
+
+
+/// Return expected error value if it exists, continue otherwise.
+#define EMU_TRUE_OR_RETURN_ERROR( expected ) \
+    EMU_TRUE_OR_RETURN(expected, ::std::move(expected).error())
+
+/// Assign value with dereference if truthy or return error
+#define EMU_UNWRAP_OR_RETURN_ERROR(expected )        \
+    ({                                               \
+        auto&& value__ = (expected);                 \
+        EMU_TRUE_OR_RETURN_ERROR(value__);           \
+        *EMU_FWD(value__);                           \
+    })
+
+
+/// Return expected error value if it exists, continue otherwise.
+#define EMU_TRUE_OR_RETURN_UN_ERROR( expected ) \
+    EMU_TRUE_OR_RETURN(expected, ::emu::unexpected(::std::move(expected).error()))
+
+/// Assign value with dereference if truthy or return error
+#define EMU_UNWRAP_OR_RETURN_UN_ERROR(expected )        \
+    ({                                               \
+        auto&& value__ = (expected);                 \
+        EMU_TRUE_OR_RETURN_UN_ERROR(value__);           \
+        *EMU_FWD(value__);                           \
+    })
