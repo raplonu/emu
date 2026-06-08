@@ -7,6 +7,7 @@
 
 #ifdef EMU_CUDA
 #include <emu/cuda.hpp>
+#include <emu/cuda/host/accessor.hpp>
 #include <emu/cuda/device/accessor.hpp>
 #endif // EMU_CUDA
 
@@ -242,6 +243,14 @@ namespace emu::cast::detail
                 "strides"_a=strides
             );
         }
+
+    };
+
+    template<typename Accessor>
+    struct tensor_caster_for<cuda::host::accessor<Accessor>>
+    {
+        template<typename Mdspan>
+        using md_caster = host_tensor_caster<Mdspan>;
 
     };
 
