@@ -85,6 +85,31 @@ namespace
         EXPECT_EQ(cap2.use_count(), 2);
     }
 
+    TEST(Capsule, CopySpy)
+    {
+        emu_test::spy_flag flag;
+        // put a random value into capsule
+        capsule cap;
+
+        cap.emplace<emu_test::Spy>(&flag);
+
+        EXPECT_EQ(cap.use_count(), 1);
+
+        EXPECT_FALSE(flag.copied);
+        EXPECT_FALSE(flag.moved);
+        EXPECT_FALSE(flag.destroyed);
+
+        // copy the capsule
+        const capsule cap2 = cap;
+
+        EXPECT_EQ(cap.use_count(), 2);
+        EXPECT_EQ(cap2.use_count(), 2);
+
+        EXPECT_FALSE(flag.copied);
+        EXPECT_FALSE(flag.moved);
+        EXPECT_FALSE(flag.destroyed);
+    }
+
     TEST(Capsule, ManualCopyValue)
     {
         // put a random value into capsule
