@@ -4,7 +4,7 @@ import re
 from typing import TYPE_CHECKING
 
 import subprocess
-# import sys
+import sys
 from pathlib import Path
 
 from sphinx import __display_version__
