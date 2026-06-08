@@ -169,6 +169,11 @@ if (emu_build_cuda)
                 ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/managed/mdcontainer.hpp
                 ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/managed/mdspan.hpp
                 ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/managed/span.hpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/host/accessor.hpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/host/container.hpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/host/mdcontainer.hpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/host/mdspan.hpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/host/span.hpp
                 ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/allocator.hpp
                 ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/device.hpp
                 ${CMAKE_CURRENT_SOURCE_DIR}/include/cuda/emu/cuda/event.hpp
@@ -246,6 +251,7 @@ target_sources(emupython INTERFACE FILE_SET HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/cstring_view.hpp
         ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/cuda/stream.hpp
         ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/cuda/event.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/cuda/device.hpp
         ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/detail/capsule.hpp
         ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/detail/layout_adaptor.hpp
         ${CMAKE_CURRENT_SOURCE_DIR}/include/python/emu/pybind11/cast/detail/tensor_caster.hpp
