@@ -27,6 +27,7 @@ add_executable(emucoretest
     src/core/scoped_test.cpp
     src/core/managed_object_test.cpp
     src/core/detail/dlpack_types_test.cpp
+    src/core/detail/mdspan_types_test.cpp
     src/core/string_test.cpp
     src/core/tensor_traits_test.cpp
     src/core/submdspan_test.cpp

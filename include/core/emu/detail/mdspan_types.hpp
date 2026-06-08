@@ -115,7 +115,62 @@ namespace cpts
     // the only thing that determine a layout is the inner mapping type.
     concept layout = mapping< typename T::template mapping<std::experimental::extents<std::size_t>> >;
 
+    template <typename T>
+    concept accessor = requires (const T& acc, typename T::data_handle_type p, size_t i) {
+        typename T::element_type;
+        typename T::reference;
+        typename T::data_handle_type;
+        typename T::offset_policy;
+
+        { acc.access(p, i) } -> convertible_to<typename T::reference>;
+        { acc.offset(p, i) } -> convertible_to<typename T::data_handle_type>;
+    };
+
+    template <typename T>
+    concept has_accessor = requires (const T& m) {
+        typename T::accessor_type;
+        { m.accessor() } -> convertible_to<typename T::accessor_type>;
+    };
+
 } // namespace cpts
+
+    /**
+     * @brief Select a submdspan from a mdspan. It return the template same type as the input mdspan.
+     *
+     * Contrary to stdex::submdspan this function does not requires to provide the full_extent for the non selected dimensions.
+     *
+     * @tparam MdSpan
+     * @tparam SliceSpecifiers
+     * @param src
+     * @param slices
+     * @return sub MdSpan
+     */
+    template<
+        template<typename, typename, typename, typename> class MdSpan,
+        typename T,
+        typename Extents,
+        typename LayoutPolicy,
+        typename AccessorPolicy,
+        class... SliceSpecifiers
+    >
+    constexpr auto submdspan(
+        const MdSpan<T, Extents, LayoutPolicy, AccessorPolicy> &src, SliceSpecifiers... slices)
+    {
+
+        return [&]<std::size_t... Is>(std::index_sequence<Is...>) {
+            auto res = stdex::submdspan(src, slices..., ((void)Is, full_extent)...);
+
+            using new_extents_type = typename decltype(res)::extents_type;
+            using new_layout_type = typename decltype(res)::layout_type;
+
+            return MdSpan<T, new_extents_type, new_layout_type, AccessorPolicy>(
+                res.data_handle(),
+                res.mapping(),
+                res.accessor()
+            );
+
+        } (std::make_index_sequence<Extents::rank() - sizeof...(SliceSpecifiers)>{});
+    }
 
     template<typename LayoutPolicy> inline const char* layout_name() { return "unknow"; }
 
