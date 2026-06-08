@@ -80,6 +80,8 @@ if (emu_build_python_test)
         target_sources(emupythontest PRIVATE
             src/python/pybind11/cast/cuda_device_span_test.cpp
             src/python/pybind11/cast/cuda_device_mdspan_test.cpp
+            src/python/pybind11/cast/cuda_host_span_test.cpp
+            src/python/pybind11/cast/cuda_host_mdspan_test.cpp
             src/python/pybind11/cast/cuda/stream_test.cpp
             src/python/pybind11/cast/cuda/event_test.cpp
             src/python/pybind11/cast/cuda/device_test.cpp
