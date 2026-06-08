@@ -68,46 +68,47 @@ namespace emu::cuda::device
             std::move(u_ptr), exts_flag, exts...);
     }
 
-    // /*constructor 3 (span<exts>)*/
-    // template<typename T,
-    //          typename LayoutPolicy = layout_right,
-    //          typename AccessorPolicy = default_accessor<T>,
-    //          typename OtherIndexType,
-    //          size_t N>
-    // mdcontainer<T, emu::dims<N>,LayoutPolicy,AccessorPolicy>
-    // make_mdcontainer(const emu::span<OtherIndexType, N>& exts){
-    //     size_t size = 1;
-    //     for(auto e : exts ){size = size * e;}
-    //     auto u_ptr = device::make_unique<T[]>(size );
-    //     return {u_ptr.get(), std::move(u_ptr), exts};
-    // }
+    /*constructor 3 (span<exts>)*/
+    template<typename T,
+             typename LayoutPolicy = layout_right,
+             typename AccessorPolicy = default_accessor<T>,
+             typename OtherIndexType,
+             size_t N>
+    mdcontainer<T, emu::dims<N>, LayoutPolicy, AccessorPolicy>
+    make_mdcontainer(device_ref device, const std::array<OtherIndexType, N>& exts){
+        size_t size = 1;
+        for(auto e : exts){ size *= e; }
+        auto u_ptr = device::make_unique<T[]>(device, size);
+        return {u_ptr.get(), std::move(u_ptr), exts};
+    }
 
-    // template<typename T,
-    //          typename LayoutPolicy = layout_right,
-    //          typename AccessorPolicy = default_accessor<T>,
-    //          typename OtherIndexType,
-    //          size_t N>
-    // mdcontainer<T, emu::dims<N>,LayoutPolicy,AccessorPolicy>
-    // make_mdcontainer(const std::span<OtherIndexType, N>& exts){
-    //     size_t size = 1;
-    //     for(auto e : exts ){size = size * e;}
-    //     auto u_ptr = std::make_unique<T[]>(size );
-    //     return {u_ptr.get(), std::move(u_ptr), exts};
-    // }
+    template<typename T,
+             typename LayoutPolicy = layout_right,
+             typename AccessorPolicy = default_accessor<T>,
+             typename OtherIndexType,
+             size_t N>
+    mdcontainer<T, emu::dims<N>, LayoutPolicy, AccessorPolicy>
+    make_mdcontainer(const emu::span<OtherIndexType, N>& exts){
+        size_t size = 1;
+        for(auto e : exts){ size *= e; }
+        auto u_ptr = device::make_unique<T[]>(size);
+        return {u_ptr.get(), std::move(u_ptr), exts};
+    }
 
-    // /*constructor 4 (array<exts>)*/
-    // template<typename T,
-    //          typename LayoutPolicy = layout_right,
-    //          typename AccessorPolicy = default_accessor<T>,
-    //          typename OtherIndexType,
-    //          size_t N>
-    // mdcontainer<T, emu::dims<N>,LayoutPolicy,AccessorPolicy>
-    // make_mdcontainer(const std::array<OtherIndexType, N>& exts){
-    //     size_t size = 1;
-    //     for(auto e :exts ){size *= e;}
-    //     auto u_ptr = device::make_unique<T[]>(size );
-    //     return {u_ptr.get(), std::move(u_ptr), exts};
-    // }
+
+     /*constructor 4 (array<exts>)*/
+     template<typename T,
+              typename LayoutPolicy = layout_right,
+              typename AccessorPolicy = default_accessor<T>,
+              typename OtherIndexType,
+              size_t N>
+     mdcontainer<T, emu::dims<N>,LayoutPolicy,AccessorPolicy>
+     make_mdcontainer(const std::array<OtherIndexType, N>& exts){
+         size_t size = 1;
+         for(auto e :exts ){size *= e;}
+         auto u_ptr = device::make_unique<T[]>(size );
+         return {u_ptr.get(), std::move(u_ptr), exts};
+     }
 
     // /*constructor 5 (dextents<size_t, N>)*/
     // template<typename T,
