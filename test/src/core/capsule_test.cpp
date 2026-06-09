@@ -5,7 +5,22 @@
 
 #include <test_utility/spy.hpp>
 
+#include <functional>
+#include <vector>
+
 using namespace emu;
+
+// A minimal owning range that opts in to relocatable_owning_range via the trait specialization.
+struct RelocatableRange {
+    std::vector<int> data;
+    explicit RelocatableRange(std::initializer_list<int> il) : data(il) {}
+    int* begin() { return data.data(); }
+    int* end()   { return data.data() + data.size(); }
+    std::size_t size() const { return data.size(); }
+};
+
+template<>
+constexpr bool emu::spe::enable_relocatable_owning_range<RelocatableRange> = true;
 
 // NOLINTBEGIN(performance-*)
 
@@ -267,6 +282,241 @@ namespace
 
         EXPECT_EQ(snitch, nullptr) << "The SpyAddress instance is no more, it sould have snitched one last time and set snitch to nullptr";
 
+    }
+
+    // -------------------------------------------------------------------------
+    // Move constructor / move assignment
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, MoveConstructorLeavesSourceEmpty)
+    {
+        capsule src(42);
+        EXPECT_EQ(src.use_count(), 1);
+
+        capsule dst(std::move(src));
+
+        EXPECT_EQ(dst.use_count(), 1);
+        EXPECT_EQ(src.use_count(), 0);
+        EXPECT_FALSE(src);
+    }
+
+    TEST(Capsule, MoveAssignment)
+    {
+        capsule src(42);
+        capsule dst;
+
+        dst = std::move(src);
+
+        EXPECT_EQ(dst.use_count(), 1);
+        EXPECT_EQ(src.use_count(), 0);
+        EXPECT_FALSE(src);
+    }
+
+    TEST(Capsule, MoveAssignmentDestroysExistingObject)
+    {
+        emu_test::spy_flag flag;
+        capsule dst;
+        dst.emplace<emu_test::Spy>(&flag);
+
+        capsule src(42);
+        dst = std::move(src);
+
+        EXPECT_TRUE(flag.destroyed);
+        EXPECT_EQ(dst.use_count(), 1);
+        EXPECT_EQ(src.use_count(), 0);
+    }
+
+    // -------------------------------------------------------------------------
+    // Copy assignment
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, CopyAssignment)
+    {
+        capsule src(42);
+        capsule dst;
+
+        dst = src;
+
+        EXPECT_EQ(src.use_count(), 2);
+        EXPECT_EQ(dst.use_count(), 2);
+    }
+
+    TEST(Capsule, CopyAssignmentDestroysExistingObject)
+    {
+        emu_test::spy_flag flag;
+        capsule dst;
+        dst.emplace<emu_test::Spy>(&flag);
+
+        capsule src(42);
+        dst = src;
+
+        EXPECT_TRUE(flag.destroyed);
+        EXPECT_EQ(src.use_count(), 2);
+        EXPECT_EQ(dst.use_count(), 2);
+    }
+
+    // -------------------------------------------------------------------------
+    // operator bool
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, OperatorBool)
+    {
+        capsule empty;
+        EXPECT_FALSE(empty);
+
+        capsule non_empty(42);
+        EXPECT_TRUE(non_empty);
+
+        non_empty.reset();
+        EXPECT_FALSE(non_empty);
+    }
+
+    // -------------------------------------------------------------------------
+    // std::hash
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, Hash)
+    {
+        std::hash<capsule> hasher;
+
+        // Two empty capsules hash identically (both hold nullptr).
+        capsule e1, e2;
+        EXPECT_EQ(hasher(e1), hasher(e2));
+
+        // Two capsules sharing the same holder hash identically.
+        capsule c1(42);
+        capsule c2 = c1;
+        EXPECT_EQ(hasher(c1), hasher(c2));
+
+        // Non-empty and empty capsules hash differently.
+        EXPECT_NE(hasher(e1), hasher(c1));
+    }
+
+    // -------------------------------------------------------------------------
+    // swap
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, Swap)
+    {
+        capsule c1(1);
+        capsule c2(2);
+
+        auto* holder1 = c1.holder;
+        auto* holder2 = c2.holder;
+
+        swap(c1, c2);
+
+        EXPECT_EQ(c1.holder, holder2);
+        EXPECT_EQ(c2.holder, holder1);
+        // Reference counts must be unchanged by the swap.
+        EXPECT_EQ(c1.use_count(), 1);
+        EXPECT_EQ(c2.use_count(), 1);
+    }
+
+    // -------------------------------------------------------------------------
+    // operator<=> / equality
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, EqualityAndOrdering)
+    {
+        capsule c1(42);
+        capsule c2 = c1;   // shares the same holder
+        capsule c3(42);    // independent allocation
+
+        EXPECT_EQ(c1, c2);
+        EXPECT_NE(c1, c3);
+
+        capsule empty1, empty2;
+        EXPECT_EQ(empty1, empty2);
+    }
+
+    // -------------------------------------------------------------------------
+    // emplace on non-empty capsule
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, EmplaceOnNonEmptyCapsule)
+    {
+        emu_test::spy_flag flag;
+        capsule cap;
+        cap.emplace<emu_test::Spy>(&flag);
+
+        EXPECT_FALSE(flag.destroyed);
+
+        // emplace must destroy the existing object before constructing the new one.
+        cap.emplace<int>(0);
+
+        EXPECT_TRUE(flag.destroyed);
+        EXPECT_EQ(cap.use_count(), 1);
+    }
+
+    // -------------------------------------------------------------------------
+    // make_capsule_and_keep_addr
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, MakeCapsuleAndKeepAddr)
+    {
+        emu_test::SpyAddress* snitch = nullptr;
+
+        {
+            auto [cap, ptr] = emu::make_capsule_and_keep_addr<emu_test::SpyAddress>(&snitch);
+
+            EXPECT_NE(ptr, nullptr);
+            EXPECT_EQ(snitch, ptr);       // SpyAddress ctor writes this → *snitch
+            EXPECT_EQ(cap.use_count(), 1);
+        }
+
+        // Capsule destroyed → SpyAddress dtor wrote nullptr → *snitch
+        EXPECT_EQ(snitch, nullptr);
+    }
+
+    // -------------------------------------------------------------------------
+    // manual_hold static method
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, ManualHold)
+    {
+        capsule cap(42);
+        EXPECT_EQ(cap.use_count(), 1);
+
+        capsule::manual_hold(cap.holder);
+        EXPECT_EQ(cap.use_count(), 2);
+
+        // Restore balance so the capsule destructor doesn't leak.
+        capsule::manual_release(cap.holder);
+        EXPECT_EQ(cap.use_count(), 1);
+    }
+
+    // -------------------------------------------------------------------------
+    // capsule_from_range
+    // -------------------------------------------------------------------------
+
+    TEST(Capsule, CapsuleFromRange_Rvalue)
+    {
+        // An rvalue relocatable_owning_range is moved into the capsule.
+        capsule cap = emu::capsule_from_range(RelocatableRange{1, 2, 3});
+
+        EXPECT_TRUE(cap);
+        EXPECT_EQ(cap.use_count(), 1);
+    }
+
+    TEST(Capsule, CapsuleFromRange_Lvalue)
+    {
+        // An lvalue relocatable_owning_range is copied; the original must be intact.
+        RelocatableRange r{1, 2, 3};
+        capsule cap = emu::capsule_from_range(r);
+
+        EXPECT_TRUE(cap);
+        EXPECT_EQ(cap.use_count(), 1);
+        EXPECT_EQ(r.size(), 3);
+    }
+
+    TEST(Capsule, CapsuleFromRange_NonRelocatable)
+    {
+        // std::array has enable_relocatable_owning_range = false → empty capsule.
+        std::array<int, 3> arr{1, 2, 3};
+        capsule cap = emu::capsule_from_range(arr);
+
+        EXPECT_FALSE(cap);
     }
 
 } // namespace

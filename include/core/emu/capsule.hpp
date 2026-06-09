@@ -1,3 +1,16 @@
+/// @file capsule.hpp
+/// @brief Reference-counted type-erased ownership handle.
+///
+/// `emu::capsule` is a lightweight, manually-releasable smart pointer that wraps an arbitrary
+/// heap-allocated object behind a type-erased `interface`. It supports copy (sharing ownership via
+/// atomic reference counting) and move semantics, and is the primary mechanism for transferring
+/// ownership of buffers across language boundaries without copying data (e.g. Python ↔ C++).
+///
+/// Complementary helpers:
+///  - `emu::copy<T>` — tag type to force copy-construction into a capsule when an lvalue is given.
+///  - `emu::make_capsule_and_keep_addr` — construct-in-place and retain a raw pointer to the object.
+///  - `emu::capsule_from_range` — conditionally wrap an owning range in a capsule.
+
 #pragma once
 
 #include <emu/config.hpp>
@@ -19,6 +32,8 @@ namespace emu
 namespace cpts
 {
 
+    /// @brief Satisfied when `T` exposes a `capsule()` member that returns (or converts to) a
+    ///        `emu::capsule`, indicating that `T` manages its lifetime through a capsule.
     template <typename T>
     concept capsule_owner = requires (const T& t) {
         { t.capsule() } -> std::convertible_to<capsule>;
@@ -27,12 +42,22 @@ namespace cpts
 } // namespace cpts
 
 
+    /// @brief Tag wrapper that forces copy-construction of an lvalue into a capsule.
+    ///
+    /// Because `capsule` only accepts rvalue `DataHolder` arguments (to enforce move-only
+    /// semantics), callers that intentionally want to copy an lvalue must wrap it with `copy`:
+    /// @code
+    ///   std::vector<float> v = ...;
+    ///   emu::capsule c{ emu::copy{v} }; // copies v into the capsule
+    /// @endcode
+    /// @tparam T The type of the referenced value.
     template<typename T>
     struct copy
     {
         T& value;
     };
 
+    /// @brief CTAD guide: deduces `copy<T>` from an lvalue of type `T`.
     template<typename T>
     copy(T&) -> copy<T>;
 
@@ -109,21 +134,40 @@ namespace cpts
                  and (cpts::not_equivalent<DataHolder, capsule>)            // Should not be a capsule. Note: maybe handled by next line.
                  and (not std::derived_from<rm_cvref<DataHolder>, capsule>) // Should not be derived from capsule.
                  and (not std::derived_from<rm_ptr<DataHolder>, interface>) // Should not be derived from interface.
-                 and (not is_lref<DataHolder>)                              // Shoule be movable into the impl.
+                 and (not is_lref<DataHolder>)                              // Should be movable into the impl.
         constexpr explicit capsule(DataHolder&& d)
             : holder( new impl<rm_ref<DataHolder>>( EMU_FWD(d) ) )
         {}
 
+        /// @brief Constructs a capsule by copying the value referenced by a `emu::copy` tag.
+        /// @tparam T The type of the value to copy. `const` is stripped so the stored copy is mutable.
+        /// @param t Tag wrapper holding a reference to the value to copy.
         template <typename T>
         constexpr explicit capsule(copy<T> t)
             : holder( new impl< rm_const<T> >( t.value ) )
         {}
 
+        /// @brief Constructs a capsule by extracting the capsule from a `cpts::capsule_owner`.
+        ///
+        /// Calls `t.capsule()` and shares ownership with the resulting capsule, incrementing
+        /// the reference count.
+        ///
+        /// @tparam T A type satisfying `cpts::capsule_owner`.
+        /// @param t The owner whose capsule will be shared.
         template <cpts::capsule_owner T>
         constexpr explicit capsule(T&& t) noexcept
             : capsule( t.capsule() )
         {}
 
+        /// @brief Low-level constructor that adopts a raw `interface*` pointer.
+        ///
+        /// @param holder Raw owning pointer to an already-allocated `interface` instance.
+        ///               May be `nullptr`, in which case the capsule is empty.
+        /// @param borrow When `false` (default), the reference count is incremented — use this
+        ///               when the pointer comes from a source that already holds a reference.
+        ///               When `true`, the capsule takes the existing reference without
+        ///               incrementing — use this after `make_unique` or `release()` where the
+        ///               initial count of 1 is the reference being transferred.
         constexpr explicit capsule(gsl::owner<interface*> holder, bool borrow = false) noexcept
             : holder(holder)
         {
@@ -201,6 +245,16 @@ namespace cpts
             return std::exchange(holder, nullptr);
         }
 
+        /// @brief Destroys any currently held object and constructs a new `T` in-place.
+        ///
+        /// The capsule takes exclusive ownership of the newly constructed object (reference
+        /// count starts at 1). A reference to the stored object is returned so callers can
+        /// interact with it without going through the type-erased `interface`.
+        ///
+        /// @tparam T    The concrete type to construct and store.
+        /// @tparam Args Constructor argument types, deduced automatically.
+        /// @param  args Arguments forwarded to `T`'s constructor.
+        /// @return A reference to the newly constructed `T` inside the capsule.
         template<typename T, typename... Args>
         decay<T>& emplace(Args&&... args) {
             reset();
@@ -227,18 +281,26 @@ namespace cpts
          */
         constexpr explicit operator bool() const noexcept { return static_cast<bool>(holder); }
 
+        /// @brief Increments the reference count of a raw `interface*` pointer.
+        ///
+        /// This is the low-level counterpart to `manual_release`. Prefer using the capsule
+        /// copy constructor for normal ownership sharing; use this only when working
+        /// directly with raw `interface*` pointers (e.g. C API interop).
+        ///
+        /// @param holder Pointer to the interface whose reference count is incremented.
+        ///               No-op if `nullptr`.
         constexpr static void manual_hold(capsule::interface* holder) {
             if (holder) holder->hold();
         }
 
-        /**
-         * Releases the given capsule holder.
-         * If the holder is not null and its `release` function returns true, the holder is deleted.
-         *
-         *
-         *
-         * @param holder The capsule holder to release.
-         */
+        /// @brief Decrements the reference count of a raw `interface*` and deletes it when it
+        ///        reaches zero.
+        ///
+        /// The low-level counterpart to `manual_hold`. Prefer `reset()` or the capsule destructor
+        /// for normal use; call this directly only when managing raw `interface*` pointers
+        /// (e.g. C API interop).
+        ///
+        /// @param holder Owning pointer whose reference count is decremented. No-op if `nullptr`.
         constexpr static void manual_release(gsl::owner<capsule::interface*> holder) {
             if (holder) // pointer not null
                 // decrement use count and check if zero
@@ -247,8 +309,10 @@ namespace cpts
 
         }
 
+        /// @brief Three-way comparison: ordered by the identity (address) of the held object.
         auto operator<=>(const capsule&) const = default;
 
+        /// @brief Swaps two capsules without altering their reference counts.
         friend constexpr void swap(capsule& x, capsule& y) noexcept {
             using std::swap;
             swap(x.holder, y.holder);
@@ -271,13 +335,16 @@ namespace cpts
         return std::forward_as_tuple(capsule(impl_ptr.release(), /* borrow = */ true), ptr);
     }
 
-    /**
-     * @brief Utility function to create a capsule object from a relocatable range.
-     *
-     * @tparam Range
-     * @param range
-     * @return capsule
-     */
+    /// @brief Wraps an owning range in a capsule, or returns an empty capsule if the range is not
+    ///        relocatable.
+    ///
+    /// If `Range` satisfies `cpts::relocatable_owning_range`, the range is moved (rvalue) or
+    /// copied (lvalue) into the capsule so the capsule keeps the allocation alive. Otherwise an
+    /// empty capsule is returned and ownership is unaffected.
+    ///
+    /// @tparam Range  The range type. Ownership transfer only occurs for relocatable owning ranges.
+    /// @param  range  The range to wrap.
+    /// @return A capsule holding the range, or an empty capsule.
     template<typename Range>
     constexpr auto capsule_from_range(Range&& range) noexcept -> capsule
     {
@@ -306,6 +373,11 @@ namespace spe
 
 } // namespace emu
 
+/// @brief `std::hash` specialization for `emu::capsule`.
+///
+/// Hashes the capsule by the address of its internal `interface` pointer, so two capsules
+/// sharing the same object (same holder) produce the same hash. An empty capsule (`holder ==
+/// nullptr`) hashes to `std::hash<std::uintptr_t>{}(0)`.
 template<>
 struct std::hash<emu::capsule>
 {
