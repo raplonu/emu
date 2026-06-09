@@ -223,7 +223,6 @@ namespace
     TEST(Container, ContainerConversion)
     {
 
-
         const auto container_int = emu::make_container<int>(5);
 
         const auto container_byte = emu::as_bytes(container_int);
