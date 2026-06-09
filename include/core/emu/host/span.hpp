@@ -3,7 +3,7 @@
 #include <emu/detail/basic_span.hpp>
 #include <emu/host/accessor.hpp>
 
-namespace emu
+namespace emu::host
 {
 
     template <typename ElementType, size_t Extent = std::dynamic_extent, typename AccessorPolicy = default_accessor<ElementType> >
@@ -39,4 +39,4 @@ namespace emu
 
     EMU_DEFINE_SPAN_DEDUCTION_GUIDES(span);
 
-} // namespace emu
+} // namespace emu::host
