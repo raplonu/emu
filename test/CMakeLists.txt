@@ -29,6 +29,7 @@ add_executable(emucoretest
     src/core/detail/dlpack_types_test.cpp
     src/core/detail/mdspan_types_test.cpp
     src/core/string_test.cpp
+    src/core/hash_test.cpp
     src/core/tensor_traits_test.cpp
     src/core/submdspan_test.cpp
 )
