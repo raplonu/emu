@@ -109,12 +109,17 @@ namespace emu
          */
         constexpr basic_cstring_view( std::nullptr_t ) = delete;
 
+        /// @brief Copy constructor.
         constexpr basic_cstring_view( const basic_cstring_view& other ) noexcept = default;
+        /// @brief Move constructor.
         constexpr basic_cstring_view( basic_cstring_view&& other ) noexcept = default;
 
+        /// @brief Copy assignment operator.
         constexpr basic_cstring_view& operator=( const basic_cstring_view& other ) noexcept = default;
+        /// @brief Move assignment operator.
         constexpr basic_cstring_view& operator=( basic_cstring_view&& other ) noexcept = default;
 
+        /// @brief Destructor.
         constexpr ~basic_cstring_view() = default;
 
         /**
@@ -157,6 +162,10 @@ namespace emu
         }
     };
 
+    /**
+     * @brief Three-way comparison operator for `basic_cstring_view`.
+     * @return The result of comparing the two views as `std::basic_string_view` values.
+     */
     template< class CharT, class Traits >
     constexpr auto operator<=>( basic_cstring_view<CharT, Traits> lhs, basic_cstring_view<CharT, Traits> rhs ) noexcept {
         using sv_t = typename basic_cstring_view<CharT, Traits>::string_view_type;
@@ -222,12 +231,15 @@ namespace literals
 namespace cpts
 {
 
+    /// @brief Satisfied when `T` is a specialization of `std::basic_string_view`.
     template<typename T>
     concept string_view = specialization_of<T, std::basic_string_view>;
 
+    /// @brief Satisfied when `T` is a specialization of `emu::basic_cstring_view`.
     template<typename T>
     concept cstring_view = specialization_of<T, basic_cstring_view >;
 
+    /// @brief Satisfied when `T` is either a `string_view` or a `cstring_view`.
     template<typename T>
     concept any_string_view = string_view<T>
                            or cstring_view<T>;
@@ -241,6 +253,7 @@ namespace cpts
 
 } // namespace emu
 
+/// @brief `std::hash` specialization for `emu::basic_cstring_view`, delegating to the `std::basic_string_view` hash.
 template<typename CharT, typename Traits>
 struct std::hash<emu::basic_cstring_view<CharT, Traits>> : std::hash<std::basic_string_view<CharT, Traits>> {
     constexpr std::size_t operator()(emu::basic_cstring_view<CharT, Traits> csv) const noexcept {
@@ -248,6 +261,7 @@ struct std::hash<emu::basic_cstring_view<CharT, Traits>> : std::hash<std::basic_
     }
 };
 
+/// @brief `fmt::formatter` specialization for `emu::basic_cstring_view`, delegating to the `std::basic_string_view` formatter.
 template<typename CharT, typename Traits>
 struct fmt::formatter<emu::basic_cstring_view<CharT, Traits>, CharT>
     : fmt::formatter<std::basic_string_view<CharT, Traits>, CharT>
