@@ -23,8 +23,20 @@ public:
         return try_emplace(std::move(name), flag).first;
     }
 
+    static pair_t create_pair(std::string name, spy_flag *flag) {
+        return try_emplace(std::move(name), flag);
+    }
+
     static std::shared_ptr<ManagedSpy> open(std::string_view name) {
         return get(name);
+    }
+
+    static auto create_exclusive(std::string name, spy_flag *flag) {
+        return emplace_or_error(std::move(name), flag);
+    }
+
+    static std::shared_ptr<ManagedSpy> create_or_throw(std::string name, spy_flag *flag) {
+        return emplace_or_throw(std::move(name), flag);
     }
 
 };
@@ -123,6 +135,69 @@ namespace
 
         EXPECT_EQ(mb1->value(), 1);
         EXPECT_EQ(mb2->value(), 2);
+    }
+
+    TEST(ManagedObject, TryEmplaceReturnsFalseForDuplicate)
+    {
+        spy_flag flag;
+        auto [ptr1, inserted1] = ManagedSpy::create_pair("dup_key", &flag);
+        ASSERT_TRUE(ptr1);
+        EXPECT_TRUE(inserted1);
+
+        auto [ptr2, inserted2] = ManagedSpy::create_pair("dup_key", &flag);
+        EXPECT_FALSE(inserted2);
+        EXPECT_EQ(ptr1, ptr2) << "Should return the same shared_ptr";
+    }
+
+    TEST(ManagedObject, RecreateAfterDestruction)
+    {
+        spy_flag flag;
+        {
+            auto sp = ManagedSpy::create("reuse_key", &flag);
+            ASSERT_TRUE(sp);
+        }
+        EXPECT_TRUE(flag.destroyed);
+
+        spy_flag flag2;
+        auto sp2 = ManagedSpy::create("reuse_key", &flag2);
+        EXPECT_TRUE(sp2);
+    }
+
+    TEST(ManagedObject, EmplaceOrErrorSucceeds)
+    {
+        spy_flag flag;
+        auto res = ManagedSpy::create_exclusive("exclusive_key", &flag);
+        ASSERT_TRUE(res.has_value());
+        EXPECT_TRUE(*res);
+    }
+
+    TEST(ManagedObject, EmplaceOrErrorFailsOnDuplicate)
+    {
+        spy_flag flag;
+        auto res1 = ManagedSpy::create_exclusive("exclusive_dup", &flag);
+        ASSERT_TRUE(res1.has_value());
+
+        spy_flag flag2;
+        auto res2 = ManagedSpy::create_exclusive("exclusive_dup", &flag2);
+        EXPECT_FALSE(res2.has_value());
+        EXPECT_EQ(res2.error(), emu::errc::managed_object_already_exists);
+    }
+
+    TEST(ManagedObject, EmplaceOrThrowSucceeds)
+    {
+        spy_flag flag;
+        auto sp = ManagedSpy::create_or_throw("throw_key", &flag);
+        EXPECT_TRUE(sp);
+    }
+
+    TEST(ManagedObject, EmplaceOrThrowThrowsOnDuplicate)
+    {
+        spy_flag flag;
+        auto sp = ManagedSpy::create_or_throw("throw_dup", &flag);
+        ASSERT_TRUE(sp);
+
+        spy_flag flag2;
+        EXPECT_THROW(ManagedSpy::create_or_throw("throw_dup", &flag2), std::exception);
     }
 
 } // namespace
