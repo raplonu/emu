@@ -23,7 +23,7 @@ namespace emu
         /// The type of the destructor function.
         using function_type = F;
 
-        /// The object to be destroyed.
+        /// `true` when invoking `function_(value_)` is `noexcept`.
         static constexpr bool noexcept_invoke = std::is_nothrow_invocable_v<function_type, value_type>;
 
         /**
@@ -64,6 +64,7 @@ namespace emu
             , owning_(owning)
         {}
 
+        /// @brief Copy constructor (deleted — scoped objects are move-only).
         scoped(const scoped & oc) = delete;
 
         /**
@@ -78,6 +79,7 @@ namespace emu
             , owning_(std::exchange(oc.owning_, false))
         {}
 
+        /// @brief Copy assignment (deleted — scoped objects are move-only).
         scoped& operator=(const scoped & oc) = delete;
 
         /**
@@ -106,8 +108,11 @@ namespace emu
             invoke();
         }
 
+        /// @brief Returns a mutable reference to the stored value.
         constexpr value_type& value() & noexcept { return value_; }
+        /// @brief Returns a const reference to the stored value.
         constexpr const value_type& value() const& noexcept { return value_; }
+        /// @brief Returns the stored value by move (leaves the scoped in a valid but unspecified state).
         constexpr value_type value() && noexcept { return std::move(value_); }
 
         /**
@@ -204,24 +209,43 @@ namespace emu
         bool owning_ = false;
     };
 
+    /**
+     * @brief Specialisation of `scoped` for value-less cleanup actions.
+     *
+     * Stores only a callable `F` and invokes it with no arguments on destruction.
+     * Useful for "run this at scope exit" patterns where no resource handle is needed.
+     *
+     * @tparam F The type of the cleanup function.
+     */
     template<typename F>
     struct scoped<void, F>
     {
+        /// Void — this specialisation holds no value.
         using value_type = void;
+        /// The type of the cleanup function.
         using function_type = F;
 
+        /// `true` when invoking `function_()` is `noexcept`.
         static constexpr bool noexcept_invoke = EMU_NOEXCEPT_EXPR(std::declval<function_type&>()());
 
+        /// @brief Default constructor. Creates a non-owning instance with a default-constructed function.
         constexpr scoped() = default;
 
+        /**
+         * @brief Constructs a scoped cleanup with the given function.
+         * @param function The callable to invoke on destruction.
+         * @param owning   If `false`, the function will not be called on destruction.
+         */
         template<cpts::not_derived_from<scoped> F1>
         constexpr scoped(F1 function, bool owning = true)
             EMU_NOEXCEPT_EXPR(function_type(EMU_FWD(function))):
             function_(EMU_FWD(function)), owning_(owning)
         {}
 
+        /// @brief Copy constructor (deleted — scoped objects are move-only).
         scoped(const scoped & oc) = delete;
 
+        /// @brief Move constructor. Transfers ownership; the moved-from object becomes non-owning.
         constexpr scoped(scoped && oc)
             EMU_NOEXCEPT_EXPR(function_type(std::move(oc.function_)))
         :
@@ -229,8 +253,10 @@ namespace emu
             owning_(std::exchange(oc.owning_, false))
         {}
 
+        /// @brief Copy assignment (deleted — scoped objects are move-only).
         scoped& operator=(const scoped & oc) = delete;
 
+        /// @brief Move assignment. Invokes the current function if owning, then takes over `oc`.
         scoped& operator=(scoped && oc)
             noexcept(noexcept_invoke and noexcept(std::declval<function_type&>() = std::move(oc.function_)))
         {
@@ -242,14 +268,20 @@ namespace emu
             return *this;
         };
 
+        /// @brief Destructor. Invokes the stored function if this object is owning.
         ~scoped() noexcept(noexcept_invoke) {
             invoke();
         }
 
+        /// @brief Releases ownership; the stored function will not be called on destruction.
         constexpr void release() noexcept {
             owning_ = false;
         }
 
+        /**
+         * @brief Immediately invokes the stored function (if owning), then re-arms with `owning`.
+         * @param owning Whether the scoped object should be owning after the reset.
+         */
         constexpr void reset(bool owning = true)
             noexcept(noexcept_invoke)
         {
@@ -257,11 +289,13 @@ namespace emu
             owning_ = owning;
         }
 
+        /// @brief Returns `true` if the cleanup function will be called on destruction.
         constexpr bool owning() const noexcept {
             return owning_;
         }
 
     private:
+        /// Invokes the function if this object is owning.
         void invoke() {
             if (owning_) function_();
         }
@@ -271,24 +305,30 @@ namespace emu
         bool owning_ = true;
     };
 
+    /// @brief Deduction guide: `scoped(value, fn)` → `scoped<decay_t<T>, decay_t<F>>`.
     template<typename T, typename F>
     scoped(T&&, F&&) -> scoped<std::decay_t<T>, std::decay_t<F>>;
 
+    /// @brief Deduction guide: `scoped(value, fn, owning)` → `scoped<decay_t<T>, decay_t<F>>`.
     template<typename T, typename F>
     scoped(T&&, F&&, bool) -> scoped<std::decay_t<T>, std::decay_t<F>>;
 
+    /// @brief Deduction guide: move from another `scoped<T, F>` preserves template arguments.
     template<typename T, typename F>
     scoped(scoped<T, F>&&) -> scoped<T, F>;
 
+    /// @brief Deduction guide: `scoped(fn)` → `scoped<void, decay_t<F>>`.
     template<typename F>
     scoped(F&&) -> scoped<void, std::decay_t<F>>;
 
+    /// @brief Deduction guide: `scoped(fn, owning)` → `scoped<void, decay_t<F>>`.
     template<typename F>
     scoped(F&&, bool) -> scoped<void, std::decay_t<F>>;
 
 namespace detail
 {
 
+    /// @brief Default deleter used by `scoped_ptr`: calls `delete` on the pointer.
     struct deleter {
         template<typename T>
         void operator()(T* ptr) {
@@ -324,6 +364,16 @@ namespace detail
         return scoped([&t, old = std::move(old)]{ t = std::move(old); });
     }
 
+    /**
+     * @brief Assigns `v` to `t` when the returned scoped guard is destroyed.
+     *
+     * Unlike `assign_for_current_scope`, the assignment happens at the *end* of
+     * the scope rather than immediately, and the original value is not preserved.
+     *
+     * @param t The variable to assign to on scope exit.
+     * @param v The value to assign.
+     * @return A scoped guard that performs the assignment on destruction.
+     */
     template<typename T, typename V>
     constexpr auto assign_at_scope_exit(T & t, V && v)
     {
@@ -333,11 +383,14 @@ namespace detail
 
 } // namespace emu
 
+/// @brief Invokes `F` (a callable expression) when the current scope exits.
 #define EMU_INVOKE_AT_SCOPE_EXIT(F) \
     const ::emu::scoped EMU_UNIQUE_NAME(invoke_at_scope_exit)(F)
 
+/// @brief Assigns `V` to `T` immediately and restores the original value when the scope exits.
 #define EMU_ASSIGN_FOR_CURRENT_SCOPE(T, V) \
     const auto EMU_UNIQUE_NAME(assign_value_for_scope) = ::emu::assign_for_current_scope(T, V)
 
+/// @brief Assigns `V` to `T` when the current scope exits.
 #define EMU_ASSIGN_AT_SCOPE_EXIT(T, V) \
     const auto EMU_UNIQUE_NAME(assign_value_at_scope_exit) = ::emu::assign_at_scope_exit(T, V)

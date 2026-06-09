@@ -114,4 +114,134 @@ namespace
         EXPECT_TRUE(b);
         EXPECT_EQ(i, 0);
     }
+
+    TEST(scoped_test, move_constructor_transfers_ownership)
+    {
+        using namespace emu;
+        resource_t r = open_resource();
+        {
+            auto s1 = scoped(std::ref(r), close_resource);
+            EXPECT_TRUE(s1.owning());
+
+            auto s2 = std::move(s1);
+            EXPECT_FALSE(s1.owning());
+            EXPECT_TRUE(s2.owning());
+            EXPECT_TRUE(r.open);
+        }
+        EXPECT_FALSE(r.open);
+    }
+
+    TEST(scoped_test, move_assignment_transfers_ownership)
+    {
+        using namespace emu;
+        resource_t r1 = open_resource();
+        resource_t r2 = open_resource();
+
+        auto s1 = scoped(std::ref(r1), close_resource);
+        auto s2 = scoped(std::ref(r2), close_resource);
+
+        s1 = std::move(s2);
+
+        // s1 taking ownership of r2 must have invoked its old cleanup on r1
+        EXPECT_FALSE(r1.open);
+        EXPECT_TRUE(r2.open);
+        EXPECT_TRUE(s1.owning());
+        EXPECT_FALSE(s2.owning());
+    }
+
+    TEST(scoped_test, release_prevents_cleanup)
+    {
+        using namespace emu;
+        resource_t r = open_resource();
+        {
+            auto s = scoped(std::ref(r), close_resource);
+            EXPECT_TRUE(s.owning());
+            s.release();
+            EXPECT_FALSE(s.owning());
+        }
+        EXPECT_TRUE(r.open);
+    }
+
+    TEST(scoped_test, reset_invokes_old_and_takes_new)
+    {
+        using namespace emu;
+        resource_t r1 = open_resource();
+        resource_t r2 = open_resource();
+
+        auto s = scoped(std::ref(r1), close_resource);
+        s.reset(std::ref(r2));
+
+        EXPECT_FALSE(r1.open);
+        EXPECT_TRUE(r2.open);
+        EXPECT_TRUE(s.owning());
+    }
+
+    TEST(scoped_test, owning_flag)
+    {
+        using namespace emu;
+        resource_t r = open_resource();
+        auto s_owned    = scoped(std::ref(r), close_resource, true);
+        auto s_nonowned = scoped(std::ref(r), close_resource, false);
+        EXPECT_TRUE(s_owned.owning());
+        EXPECT_FALSE(s_nonowned.owning());
+        s_nonowned.release(); // no-op, already false
+    }
+
+    TEST(scoped_test, value_accessor)
+    {
+        using namespace emu;
+        resource_t r = open_resource();
+        auto s = scoped(std::ref(r), close_resource);
+        EXPECT_TRUE(s.value().get().open);
+        EXPECT_TRUE((*s).get().open);
+    }
+
+    TEST(scoped_test, scoped_ptr_deletes_on_exit)
+    {
+        using namespace emu;
+        bool destroyed = false;
+        struct Tracked {
+            bool* flag;
+            ~Tracked() { *flag = true; }
+        };
+        {
+            scoped_ptr<Tracked> sp(new Tracked{&destroyed});
+            EXPECT_FALSE(destroyed);
+        }
+        EXPECT_TRUE(destroyed);
+    }
+
+    TEST(scoped_test, scoped_void_release)
+    {
+        using namespace emu;
+        bool called = false;
+        {
+            auto s = scoped([&]{ called = true; });
+            s.release();
+        }
+        EXPECT_FALSE(called);
+    }
+
+    TEST(scoped_test, scoped_void_reset)
+    {
+        using namespace emu;
+        int count = 0;
+        {
+            auto s = scoped([&]{ ++count; });
+            s.reset();   // invokes immediately and re-arms
+            EXPECT_EQ(count, 1);
+        }
+        EXPECT_EQ(count, 2);
+    }
+
+    TEST(scoped_test, assign_at_scope_exit)
+    {
+        int x = 0;
+        {
+            EMU_ASSIGN_AT_SCOPE_EXIT(x, 99);
+            EXPECT_EQ(x, 0);
+        }
+        EXPECT_EQ(x, 99);
+    }
+
 } // namespace
