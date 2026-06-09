@@ -12,6 +12,7 @@ find_package(GTest CONFIG REQUIRED)
 include(GoogleTest)
 
 add_executable(emucoretest
+    src/core/associative_container_test.cpp
     src/core/concepts_test.cpp
     src/core/capsule_test.cpp
     src/core/cstring_view_test.cpp

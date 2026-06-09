@@ -58,34 +58,5 @@ namespace
         EXPECT_EQ(h(csv), std::hash<std::string_view>{}("world"));
     }
 
-    // Heterogeneous lookup: find with const char* in a map keyed by std::string_view
-    TEST(EmuHash, HeterogeneousLookupInUnorderedMap)
-    {
-        std::unordered_map<std::string_view, int, emu::hash<std::string_view>, std::equal_to<>> m;
-        m["alpha"] = 1;
-        m["beta"]  = 2;
-
-        // find with const char* — no std::string_view construction required
-        auto it = m.find("alpha");
-        ASSERT_NE(it, m.end());
-        EXPECT_EQ(it->second, 1);
-
-        it = m.find("gamma");
-        EXPECT_EQ(it, m.end());
-    }
-
-    // Heterogeneous lookup with cstring_view keys
-    TEST(EmuHash, HeterogeneousLookupWithCStringView)
-    {
-        std::unordered_map<emu::cstring_view, int, emu::hash<emu::cstring_view>, std::equal_to<>> m;
-        m[emu::cstring_view{"one"}]   = 1;
-        m[emu::cstring_view{"two"}]   = 2;
-
-        // Lookup with raw const char*
-        const char* key = "one";
-        auto it = m.find(key);
-        ASSERT_NE(it, m.end());
-        EXPECT_EQ(it->second, 1);
-    }
 
 } // namespace
