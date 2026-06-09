@@ -46,4 +46,31 @@ namespace {
         }
     }
 
+    EMU_CUDA_TEST(CastCudaDevice, NegativeDeviceId)
+    {
+        try {
+            auto cuda = py::module_::import("cupy").attr("cuda");
+
+            auto invalid_device = cuda.attr("Device")(-1);
+            EXPECT_THROW(invalid_device.cast<cu::device_ref>(), py::cast_error);
+
+        } catch (const py::error_already_set &e) {
+            GTEST_SKIP() << "Could not test cupy: " << e.what();
+        }
+    }
+
+    EMU_CUDA_TEST(CastCudaDevice, OutOfRangeDeviceId)
+    {
+        try {
+            auto cuda = py::module_::import("cupy").attr("cuda");
+
+            auto num_devices = static_cast<int>(cu::devices.size());
+            auto invalid_device = cuda.attr("Device")(num_devices + 999);
+            EXPECT_THROW(invalid_device.cast<cu::device_ref>(), py::cast_error);
+
+        } catch (const py::error_already_set &e) {
+            GTEST_SKIP() << "Could not test cupy: " << e.what();
+        }
+    }
+
 } // namespace
