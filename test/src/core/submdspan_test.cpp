@@ -289,4 +289,172 @@ namespace
 
     }
 
+    // --- cpts::slice_argument concept ---
+
+    TEST(SliceArgument, ConceptChecks)
+    {
+        static_assert( emu::cpts::slice_argument<int>);
+        static_assert( emu::cpts::slice_argument<size_t>);
+        static_assert( emu::cpts::slice_argument<emu::full_extent_t>);
+        static_assert( emu::cpts::slice_argument<emu::strided_slice<int, int, int>>);
+        static_assert( emu::cpts::slice_argument<std::pair<size_t, size_t>>);
+        static_assert(!emu::cpts::slice_argument<std::string>);
+    }
+
+    // --- sl() helpers ---
+
+    TEST(SlHelper, PairSlice)
+    {
+        auto s = emu::sl(2, 5);
+        static_assert(std::same_as<decltype(s), std::pair<int, int>>);
+        EXPECT_EQ(s.first,  2);
+        EXPECT_EQ(s.second, 5);
+    }
+
+    TEST(SlHelper, StridedSlice)
+    {
+        auto s = emu::sl(1, 4, 2);
+        static_assert(emu::cpts::detail::strided_slice<decltype(s)>);
+        EXPECT_EQ(s.offset, 1);
+        EXPECT_EQ(s.extent, 4);
+        EXPECT_EQ(s.stride, 2);
+    }
+
+    // --- sub() dispatching to submdspan (non-owning path) ---
+
+    TEST(Sub, MdSpanDispatch)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        auto sub = emu::sub(m, 1);
+
+        static_assert(!emu::cpts::mdcontainer<decltype(sub)>);
+        EXPECT_EQ(sub.rank(), 1);
+        EXPECT_EQ(sub.extent(0), 4);
+        EXPECT_EQ(sub(0), m(1, 0));
+        EXPECT_EQ(sub(3), m(1, 3));
+    }
+
+    TEST(Sub, MdSpanPairSlice)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        auto sub = emu::sub(m, emu::sl(1, 3));
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 2);
+        EXPECT_EQ(sub.extent(1), 4);
+        EXPECT_EQ(sub(0, 0), m(1, 0));
+        EXPECT_EQ(sub(1, 0), m(2, 0));
+    }
+
+    TEST(Sub, MdSpanStridedSlice)
+    {
+        int data[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        emu::mdspan m(data, 3, 4);
+
+        // every other column
+        auto sub = emu::sub(m, emu::full, emu::sl(0, 4, 2));
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 2);
+        EXPECT_EQ(sub(0, 0), m(0, 0));
+        EXPECT_EQ(sub(0, 1), m(0, 2));
+        EXPECT_EQ(sub(2, 1), m(2, 2));
+    }
+
+    // --- submdcontainer data-correctness ---
+
+    TEST(SubMdContainer, DataCorrectnessIndexSlice)
+    {
+        auto con = emu::make_mdcontainer<int>(3, 4);
+        // fill with sequential values
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 4; ++j)
+                con(i, j) = i * 4 + j;
+
+        auto sub = emu::submdcontainer(con, 1);
+
+        EXPECT_EQ(sub.rank(), 1);
+        EXPECT_EQ(sub.extent(0), 4);
+        for (int j = 0; j < 4; ++j)
+            EXPECT_EQ(sub(j), con(1, j));
+    }
+
+    TEST(SubMdContainer, DataCorrectnessPairSlice)
+    {
+        auto con = emu::make_mdcontainer<int>(3, 4);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 4; ++j)
+                con(i, j) = i * 4 + j;
+
+        auto sub = emu::submdcontainer(con, emu::sl(1, 3));
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 2);
+        EXPECT_EQ(sub.extent(1), 4);
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 4; ++j)
+                EXPECT_EQ(sub(i, j), con(i + 1, j));
+    }
+
+    TEST(SubMdContainer, DataCorrectnessStridedSlice)
+    {
+        auto con = emu::make_mdcontainer<int>(3, 4);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 4; ++j)
+                con(i, j) = i * 4 + j;
+
+        // every other column
+        auto sub = emu::submdcontainer(con, emu::full, emu::sl(0, 4, 2));
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 2);
+        for (int i = 0; i < 3; ++i) {
+            EXPECT_EQ(sub(i, 0), con(i, 0));
+            EXPECT_EQ(sub(i, 1), con(i, 2));
+        }
+    }
+
+    // --- 3-D submdspan data-correctness ---
+
+    TEST(SubMdSpan, ThreeDimIndexSlice)
+    {
+        // 2×3×4 row-major array
+        int data[2 * 3 * 4];
+        for (int i = 0; i < 24; ++i) data[i] = i;
+        emu::mdspan m(data, 2, 3, 4);
+
+        // fix the outermost index — result is a 3×4 view
+        auto sub = emu::submdspan(m, 1);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 3);
+        EXPECT_EQ(sub.extent(1), 4);
+        for (int j = 0; j < 3; ++j)
+            for (int k = 0; k < 4; ++k)
+                EXPECT_EQ(sub(j, k), m(1, j, k));
+    }
+
+    TEST(SubMdSpan, ThreeDimMiddleIndexSlice)
+    {
+        int data[2 * 3 * 4];
+        for (int i = 0; i < 24; ++i) data[i] = i;
+        emu::mdspan m(data, 2, 3, 4);
+
+        // fix the middle index — result is a 2×4 view
+        auto sub = emu::submdspan(m, emu::full, 2);
+
+        EXPECT_EQ(sub.rank(), 2);
+        EXPECT_EQ(sub.extent(0), 2);
+        EXPECT_EQ(sub.extent(1), 4);
+        for (int i = 0; i < 2; ++i)
+            for (int k = 0; k < 4; ++k)
+                EXPECT_EQ(sub(i, k), m(i, 2, k));
+    }
+
 } // namespace
