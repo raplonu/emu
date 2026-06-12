@@ -46,7 +46,6 @@ add_library(emu::core ALIAS emucore)
 
 target_sources(emucore
     PRIVATE
-        src/core/numeric_type.cpp
         src/core/error.cpp
         src/core/pointer.cpp
         src/core/type_name.cpp
@@ -88,7 +87,6 @@ target_sources(emucore
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/expected.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/mdcontainer.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/optional.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/ostream.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/pointer.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/span.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/string.hpp
@@ -96,7 +94,6 @@ target_sources(emucore
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/type_traits.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/utility.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/mdspan.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/numeric_type.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/tensor_traits.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/core/emu/submdspan.hpp
 )
