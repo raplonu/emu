@@ -87,7 +87,7 @@ namespace cpts
         }
 
         static constexpr bool is_empty(const MdSpan& mdspan) noexcept {
-            return mdspan.is_empty();
+            return mdspan.empty();
         }
 
         static constexpr index_type extent(const MdSpan& mdspan, rank_type r) noexcept {
@@ -106,7 +106,7 @@ namespace cpts
         static constexpr bool is_always_strided(const MdSpan& mdspan) { return mdspan.is_always_strided(); }
 
         static constexpr size_t required_span_size(const MdSpan& mdspan) {
-            return mdspan.required_span_size();
+            return mdspan.mapping().required_span_size();
         }
     };
 
