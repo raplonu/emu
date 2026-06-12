@@ -7,7 +7,7 @@ from conan.tools.env import VirtualBuildEnv
 
 class EmuConan(ConanFile):
     name = 'emu'
-    version = '0.1.0-rc.7'
+    version = '0.1.0'
 
     license = 'MIT'
     author = 'Julien Bernard jbernard@obspm.fr'
@@ -52,7 +52,7 @@ class EmuConan(ConanFile):
             # Only required for the tests
             self.test_requires('pybind11/2.13.6')
 
-        self.tool_requires('cmake/[>=3.23 <4]')
+        # self.tool_requires('cmake/[>=3.23]')
         self.test_requires('gtest/1.13.0')
 
     def layout(self):
