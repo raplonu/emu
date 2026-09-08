@@ -56,7 +56,12 @@ namespace emu::cast::detail
                     // if (dtype().is(py::dtype::from_args(py::str(buffer_info.format)))) {
 
                     // Correct code is here:
-                    if (py::format_descriptor<value_type>::format() == buffer_info.format) {
+                    // Note: comparing `format` strings directly is unreliable for
+                    // structured (POD struct) dtypes, since pybind11 always prefixes
+                    // its generated format with '^' while NumPy's own buffer-protocol
+                    // format string for the same dtype never includes it. Use the
+                    // same equivalence check pybind11 relies on for `py::array_t<T>`.
+                    if (buffer_info.template item_type_is_equivalent_to<value_type>()) {
                         return buffer_info;
                     }
                 }
