@@ -6,6 +6,12 @@
 #include <emu/host/mdspan.hpp>
 #include <emu/host/mdcontainer.hpp>
 
+#if defined(__cpp_multidimensional_subscript)
+  #define MDACCESS(mds, ...) (mds)[__VA_ARGS__]
+#else
+  #define MDACCESS(mds, ...) (mds)(__VA_ARGS__)
+#endif
+
 namespace
 {
     TEST(SubMdSpan, KeelWhole)
@@ -94,8 +100,16 @@ namespace
         EXPECT_EQ(sub.rank(), 1);
         EXPECT_EQ(sub.extent(0), 4);
 
-        EXPECT_EQ(m(1, 0), sub(0));
-        EXPECT_EQ(m(1, 1), sub(1));
+        {
+            auto lhs = MDACCESS(m, 1, 0);
+            auto rhs = MDACCESS(sub, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 1, 1);
+            auto rhs = MDACCESS(sub, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     TEST(SubMdSpan, OuterStrides)
@@ -113,10 +127,26 @@ namespace
         EXPECT_EQ(sub.extent(0), 3);
         EXPECT_EQ(sub.extent(1), 2);
 
-        EXPECT_EQ(m(0, 1), sub(0, 0));
-        EXPECT_EQ(m(0, 2), sub(0, 1));
-        EXPECT_EQ(m(1, 1), sub(1, 0));
-        EXPECT_EQ(m(1, 2), sub(1, 1));
+        {
+            auto lhs = MDACCESS(m, 0, 1);
+            auto rhs = MDACCESS(sub, 0, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 0, 2);
+            auto rhs = MDACCESS(sub, 0, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 1, 1);
+            auto rhs = MDACCESS(sub, 1, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 1, 2);
+            auto rhs = MDACCESS(sub, 1, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     TEST(SubMdSpan, InnerStrides)
@@ -134,10 +164,26 @@ namespace
         EXPECT_EQ(sub.extent(0), 2);
         EXPECT_EQ(sub.extent(1), 4);
 
-        EXPECT_EQ(m(1, 0), sub(0, 0));
-        EXPECT_EQ(m(1, 1), sub(0, 1));
-        EXPECT_EQ(m(2, 0), sub(1, 0));
-        EXPECT_EQ(m(2, 1), sub(1, 1));
+        {
+            auto lhs = MDACCESS(m, 1, 0);
+            auto rhs = MDACCESS(sub, 0, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 1, 1);
+            auto rhs = MDACCESS(sub, 0, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 2, 0);
+            auto rhs = MDACCESS(sub, 1, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 2, 1);
+            auto rhs = MDACCESS(sub, 1, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     TEST(SubMdSpan, StridesWithSteps)
@@ -155,10 +201,26 @@ namespace
         EXPECT_EQ(sub.extent(0), 2);
         EXPECT_EQ(sub.extent(1), 2);
 
-        EXPECT_EQ(m(0, 0), sub(0, 0));
-        EXPECT_EQ(m(0, 2), sub(0, 1));
-        EXPECT_EQ(m(2, 0), sub(1, 0));
-        EXPECT_EQ(m(2, 2), sub(1, 1));
+        {
+            auto lhs = MDACCESS(m, 0, 0);
+            auto rhs = MDACCESS(sub, 0, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 0, 2);
+            auto rhs = MDACCESS(sub, 0, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 2, 0);
+            auto rhs = MDACCESS(sub, 1, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(m, 2, 2);
+            auto rhs = MDACCESS(sub, 1, 1);
+            EXPECT_EQ(lhs, rhs);
+        }
 
     }
 
@@ -332,8 +394,16 @@ namespace
         static_assert(!emu::cpts::mdcontainer<decltype(sub)>);
         EXPECT_EQ(sub.rank(), 1);
         EXPECT_EQ(sub.extent(0), 4);
-        EXPECT_EQ(sub(0), m(1, 0));
-        EXPECT_EQ(sub(3), m(1, 3));
+        {
+            auto lhs = MDACCESS(sub, 0);
+            auto rhs = MDACCESS(m, 1, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(sub, 3);
+            auto rhs = MDACCESS(m, 1, 3);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     TEST(Sub, MdSpanPairSlice)
@@ -346,8 +416,16 @@ namespace
         EXPECT_EQ(sub.rank(), 2);
         EXPECT_EQ(sub.extent(0), 2);
         EXPECT_EQ(sub.extent(1), 4);
-        EXPECT_EQ(sub(0, 0), m(1, 0));
-        EXPECT_EQ(sub(1, 0), m(2, 0));
+        {
+            auto lhs = MDACCESS(sub, 0, 0);
+            auto rhs = MDACCESS(m, 1, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(sub, 1, 0);
+            auto rhs = MDACCESS(m, 2, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     TEST(Sub, MdSpanStridedSlice)
@@ -361,9 +439,21 @@ namespace
         EXPECT_EQ(sub.rank(), 2);
         EXPECT_EQ(sub.extent(0), 3);
         EXPECT_EQ(sub.extent(1), 2);
-        EXPECT_EQ(sub(0, 0), m(0, 0));
-        EXPECT_EQ(sub(0, 1), m(0, 2));
-        EXPECT_EQ(sub(2, 1), m(2, 2));
+        {
+            auto lhs = MDACCESS(sub, 0, 0);
+            auto rhs = MDACCESS(m, 0, 0);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(sub, 0, 1);
+            auto rhs = MDACCESS(m, 0, 2);
+            EXPECT_EQ(lhs, rhs);
+        }
+        {
+            auto lhs = MDACCESS(sub, 2, 1);
+            auto rhs = MDACCESS(m, 2, 2);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     // --- submdcontainer data-correctness ---
@@ -374,14 +464,17 @@ namespace
         // fill with sequential values
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 4; ++j)
-                con(i, j) = i * 4 + j;
+                MDACCESS(con, i, j) = i * 4 + j;
 
         auto sub = emu::submdcontainer(con, 1);
 
         EXPECT_EQ(sub.rank(), 1);
         EXPECT_EQ(sub.extent(0), 4);
-        for (int j = 0; j < 4; ++j)
-            EXPECT_EQ(sub(j), con(1, j));
+        for (int j = 0; j < 4; ++j) {
+            auto lhs = MDACCESS(sub, j);
+            auto rhs = MDACCESS(con, 1, j);
+            EXPECT_EQ(lhs, rhs);
+        }
     }
 
     TEST(SubMdContainer, DataCorrectnessPairSlice)
@@ -389,7 +482,7 @@ namespace
         auto con = emu::make_mdcontainer<int>(3, 4);
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 4; ++j)
-                con(i, j) = i * 4 + j;
+                MDACCESS(con, i, j) = i * 4 + j;
 
         auto sub = emu::submdcontainer(con, emu::sl(1, 3));
 
@@ -397,8 +490,11 @@ namespace
         EXPECT_EQ(sub.extent(0), 2);
         EXPECT_EQ(sub.extent(1), 4);
         for (int i = 0; i < 2; ++i)
-            for (int j = 0; j < 4; ++j)
-                EXPECT_EQ(sub(i, j), con(i + 1, j));
+            for (int j = 0; j < 4; ++j) {
+                auto lhs = MDACCESS(sub, i, j);
+                auto rhs = MDACCESS(con, i + 1, j);
+                EXPECT_EQ(lhs, rhs);
+            }
     }
 
     TEST(SubMdContainer, DataCorrectnessStridedSlice)
@@ -406,7 +502,7 @@ namespace
         auto con = emu::make_mdcontainer<int>(3, 4);
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 4; ++j)
-                con(i, j) = i * 4 + j;
+                MDACCESS(con, i, j) = i * 4 + j;
 
         // every other column
         auto sub = emu::submdcontainer(con, emu::full, emu::sl(0, 4, 2));
@@ -415,8 +511,16 @@ namespace
         EXPECT_EQ(sub.extent(0), 3);
         EXPECT_EQ(sub.extent(1), 2);
         for (int i = 0; i < 3; ++i) {
-            EXPECT_EQ(sub(i, 0), con(i, 0));
-            EXPECT_EQ(sub(i, 1), con(i, 2));
+            {
+                auto lhs = MDACCESS(sub, i, 0);
+                auto rhs = MDACCESS(con, i, 0);
+                EXPECT_EQ(lhs, rhs);
+            }
+            {
+                auto lhs = MDACCESS(sub, i, 1);
+                auto rhs = MDACCESS(con, i, 2);
+                EXPECT_EQ(lhs, rhs);
+            }
         }
     }
 
@@ -436,8 +540,11 @@ namespace
         EXPECT_EQ(sub.extent(0), 3);
         EXPECT_EQ(sub.extent(1), 4);
         for (int j = 0; j < 3; ++j)
-            for (int k = 0; k < 4; ++k)
-                EXPECT_EQ(sub(j, k), m(1, j, k));
+            for (int k = 0; k < 4; ++k) {
+                auto lhs = MDACCESS(sub, j, k);
+                auto rhs = MDACCESS(m, 1, j, k);
+                EXPECT_EQ(lhs, rhs);
+            }
     }
 
     TEST(SubMdSpan, ThreeDimMiddleIndexSlice)
@@ -453,8 +560,11 @@ namespace
         EXPECT_EQ(sub.extent(0), 2);
         EXPECT_EQ(sub.extent(1), 4);
         for (int i = 0; i < 2; ++i)
-            for (int k = 0; k < 4; ++k)
-                EXPECT_EQ(sub(i, k), m(i, 2, k));
+            for (int k = 0; k < 4; ++k) {
+                auto lhs = MDACCESS(sub, i, k);
+                auto rhs = MDACCESS(m, i, 2, k);
+                EXPECT_EQ(lhs, rhs);
+            }
     }
 
 } // namespace
