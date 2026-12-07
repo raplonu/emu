@@ -131,31 +131,6 @@ namespace detail
     template<std::input_iterator It>
     using iterator_cv_value = rm_ref< std::iter_reference_t< It > >;
 
-namespace detail
-{
-
-    /**
-     * @brief A utility type that behaves like the provided type.
-     *
-     * Constexpr value allows to have a different type when specialized. We can use this to detect when a specialization exists.
-     *
-     * @tparam T The type to imitate.
-     */
-    template<typename T>
-    struct indeterminate {
-        constexpr operator T() const {
-            //TODO: Throw an exception instead of returning a default value when constexpr will support it.
-            return T{};
-        }
-    };
-
-} // namespace detail
-
-    using indeterminate_bool = detail::indeterminate<bool>;
-
-    template<auto MaybeIndeterminate>
-    constexpr bool is_indeterminate = std::is_same_v<rm_const<decltype(MaybeIndeterminate)>, indeterminate_bool>;
-
 namespace spe
 {
 
@@ -188,26 +163,16 @@ namespace spe
     // inline constexpr bool enable_cuda_device_range = false;
 
     /**
-     * @brief Relocation range use a blacklist for rvalue refenrence and whitelist for lvalue reference
-     * approach to determine if a type is a valid source for a relocatable range.
+     * @brief Opt-in for ranges whose copies share ownership of the same elements.
      *
-     * By default, the value is indeterminate, which means that the value won't be used to determine if the type is relocatable or not.
+     * An lvalue of such a range is copied into a capsule instead of being only viewed, so the
+     * elements stay alive as long as the capsule does. Suited to cheap-to-copy handles, such as
+     * a range backed by a `std::shared_ptr`.
      *
+     * Rvalues of owning ranges are moved into a capsule regardless of this trait.
      */
     template <typename T>
-    inline constexpr indeterminate_bool enable_relocatable_owning_range;
-
-    /// std::array are not relocatable regardless if it is a reference or not.
-    template <typename T, size_t N>
-    inline constexpr bool enable_relocatable_owning_range< std::array<T, N> > = false;
-
-    /// C arrays are not relocatable regardless if it is a reference or not.
-    ///TODO: check if it is useful to have this.
-    template <typename T>
-    inline constexpr bool enable_relocatable_owning_range<T[]> = false;
-    /// C arrays are not relocatable regardless if it is a reference or not.
-    template <typename T, size_t N>
-    inline constexpr bool enable_relocatable_owning_range<T[N]> = false;
+    inline constexpr bool enable_relocatable_owning_range = false;
 
 } // namespace spe
 

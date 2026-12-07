@@ -39,9 +39,7 @@ namespace
             EXPECT_EQ(con.use_count(), 0);
         }
         {
-            //It's not possible to construct a container from a std::array rvalue.
-            //because it is not possible to get the pointer after moving the array
-            //into the capsule.
+            //A std::array rvalue is rejected: it cannot be viewed and is not taken as an owning range.
             static_assert(not std::constructible_from<emu::host::container<int>, std::array<int, 5>>);
             static_assert(not std::constructible_from<emu::host::container<int>, std::array<int, 5>&&>);
         }

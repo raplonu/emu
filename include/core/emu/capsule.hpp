@@ -9,7 +9,7 @@
 /// Complementary helpers:
 ///  - `emu::copy<T>` — tag type to force copy-construction into a capsule when an lvalue is given.
 ///  - `emu::make_capsule_and_keep_addr` — construct-in-place and retain a raw pointer to the object.
-///  - `emu::capsule_from_range` — conditionally wrap an owning range in a capsule.
+///  - `emu::capsule_from_range` — move an owning range into a capsule and retain a raw pointer to the range to view.
 
 #pragma once
 
@@ -21,6 +21,9 @@
 #include <gsl/pointers>
 
 #include <atomic>
+#include <memory>
+#include <ranges>
+#include <tuple>
 #include <unistd.h>
 #include <utility>
 
@@ -335,29 +338,30 @@ namespace cpts
         return std::forward_as_tuple(capsule(impl_ptr.release(), /* borrow = */ true), ptr);
     }
 
-    /// @brief Wraps an owning range in a capsule, or returns an empty capsule if the range is not
-    ///        relocatable.
+    /// @brief Gives the capsule that keeps the elements of a range alive, in addition to a
+    ///        pointer to the range to view.
     ///
-    /// If `Range` satisfies `cpts::relocatable_owning_range`, the range is moved (rvalue) or
-    /// copied (lvalue) into the capsule so the capsule keeps the allocation alive. Otherwise an
-    /// empty capsule is returned and ownership is unaffected.
+    /// - If `Range` satisfies `cpts::relocatable_owning_range`, the range is moved into a capsule.
+    ///   Only a type that opted in through `spe::enable_relocatable_owning_range` is copied, when
+    ///   given as an lvalue or a const rvalue. The returned pointer designates the range stored in
+    ///   the capsule, so the elements it gives access to live as long as the capsule.
+    /// - Otherwise `Range` is a borrowed range. The capsule is empty and the returned pointer
+    ///   designates `range` itself.
     ///
-    /// @tparam Range  The range type. Ownership transfer only occurs for relocatable owning ranges.
-    /// @param  range  The range to wrap.
-    /// @return A capsule holding the range, or an empty capsule.
+    /// A range that is neither, such as a const rvalue `std::vector`, is rejected.
+    ///
+    /// @tparam Range  The range type.
+    /// @param  range  The range to own or to view.
+    /// @return The capsule and the address of the range to view.
     template<typename Range>
-    constexpr auto capsule_from_range(Range&& range) noexcept -> capsule
+        requires cpts::relocatable_owning_range<Range> or std::ranges::borrowed_range<Range>
+    constexpr auto capsule_from_range(Range&& range) noexcept(not cpts::relocatable_owning_range<Range>)
+        -> std::tuple<capsule, rm_ref<Range>*>
     {
-        // if constexpr (cpts::relocatable_range<Range>)
         if constexpr (cpts::relocatable_owning_range<Range>)
-        {
-            if constexpr (is_lref<Range>)
-                return capsule( copy{range} );
-            else
-                return capsule( EMU_FWD(range) );
-        }
+            return make_capsule_and_keep_addr<rm_cvref<Range>>(EMU_FWD(range));
         else
-            return {};
+            return std::tuple<capsule, rm_ref<Range>*>(capsule(), std::addressof(range));
     }
 
 namespace spe

@@ -36,9 +36,7 @@ namespace
             check_view(con, arr.data(), md_helper::get_shape<rank>());
         }
         {
-            //It's not possible to construct a view or a container from a std::array rvalue.
-            //because it is not possible to get the pointer after moving the array
-            //into the capsule.
+            //A std::array rvalue is rejected: it cannot be viewed and is not taken as an owning range.
             static_assert(not std::constructible_from<view_type, std::array<int, 5>>);
             static_assert(not std::constructible_from<view_type, std::array<int, 5>&&>);
         }

@@ -4,15 +4,17 @@
 #include <gtest/gtest.h>
 #include <ranges>
 
+#include <memory>
+#include <string>
 #include <vector>
 #include <array>
 #include <span>
 
-struct Relocatable : std::ranges::view_base
+struct Relocatable
 {
-    int value = 42;
-    [[nodiscard]] int* begin() { return &value;}
-    [[nodiscard]] int* end()   { return &value + 1;}
+    std::shared_ptr<int> value = std::make_shared<int>(42);
+    [[nodiscard]] int* begin() const { return value.get();}
+    [[nodiscard]] int* end()   const { return value.get() + 1;}
 };
 
 template<>
@@ -28,6 +30,7 @@ namespace
         static_assert(not emu::cpts::relocatable_owning_range<std::span<int>  >);
 
         static_assert(not emu::cpts::relocatable_owning_range<std::array<int, 3>>);
+        static_assert(    emu::cpts::relocatable_owning_range<std::string       >);
         static_assert(not emu::cpts::relocatable_owning_range<int[ ]            >);
         static_assert(not emu::cpts::relocatable_owning_range<int[3]            >);
 
@@ -39,6 +42,7 @@ namespace
         static_assert(not emu::cpts::relocatable_owning_range<std::vector<int> &      >);
         static_assert(not emu::cpts::relocatable_owning_range<std::vector<int> const &>);
         static_assert(    emu::cpts::relocatable_owning_range<std::vector<int> &&     >);
+        static_assert(not emu::cpts::relocatable_owning_range<std::vector<int> const &&>);
 
         static_assert(not emu::cpts::relocatable_owning_range<std::span<int> &      >);
         static_assert(not emu::cpts::relocatable_owning_range<std::span<int> const &>);
@@ -51,6 +55,7 @@ namespace
         static_assert(    emu::cpts::relocatable_owning_range<Relocatable &      >);
         static_assert(    emu::cpts::relocatable_owning_range<Relocatable const &>);
         static_assert(    emu::cpts::relocatable_owning_range<Relocatable &&     >);
+        static_assert(    emu::cpts::relocatable_owning_range<Relocatable const &&>);
     }
 
     //TODO: move to another test file

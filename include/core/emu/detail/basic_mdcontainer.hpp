@@ -7,6 +7,8 @@
 #include <emu/detail/basic_mdspan.hpp>
 #include <emu/capsule.hpp>
 
+#include <tuple>
+
 namespace emu
 {
 
@@ -71,16 +73,38 @@ namespace detail
 
         constexpr basic_mdcontainer() = default;
 
+    private:
+        // #################################################
+        // # Constructors from `capsule_from_range` result #
+        // #################################################
+
+        /// Views the range designated by `source` as a rank 1 mdspan of the size of the range.
+        template< typename Range >
+        constexpr explicit basic_mdcontainer( std::tuple<emu::capsule, Range*>&& source )
+            : mdspan_type( std::ranges::data(*std::get<1>(source)), std::ranges::size(*std::get<1>(source)) )
+            , capsule_base( std::move(std::get<0>(source)) )
+        {}
+
+        /// Views the range designated by `source` with the shape given by `args`.
+        /// When `check_size` is true, asserts that the range and the mdspan have the same size.
+        template< typename Range, typename... Args >
+        constexpr basic_mdcontainer( std::tuple<emu::capsule, Range*>&& source, bool check_size, Args&&... args )
+            : mdspan_type( std::ranges::data(*std::get<1>(source)), EMU_FWD(args)... )
+            , capsule_base( std::move(std::get<0>(source)) )
+        {
+            if (check_size) check_range_size(*std::get<1>(source));
+        }
+
+    public:
         // ##########################################
         // # Sized range constructor (non standard) #
         // ##########################################
 
         template< cpts::contiguous_sized_range Range >
             requires (mdspan_type::rank() == 1)
-                 and (std::ranges::borrowed_range<Range> or is_const<element_type> or cpts::relocatable_owning_range<Range>)
+                 and (std::ranges::borrowed_range<Range> or cpts::relocatable_owning_range<Range>)
         constexpr explicit basic_mdcontainer( Range&& r )
-            : mdspan_type( std::ranges::data(r), std::ranges::size(r) )
-            , capsule_base(capsule_from_range(EMU_FWD(r)))
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)) )
         {}
 
 
@@ -93,8 +117,7 @@ namespace detail
                  and (std::is_nothrow_convertible_v<OtherIndexTypes, size_type> and ...)
                  and (sizeof...(OtherIndexTypes) == mdspan_type::rank_dynamic() or sizeof...(OtherIndexTypes) == mdspan_type::rank())
         constexpr explicit basic_mdcontainer( Range&& r, OtherIndexTypes... exts )
-            : mdspan_type( std::ranges::data(r), exts... )
-            , capsule_base(capsule_from_range(EMU_FWD(r)))
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)), /* check_size = */ false, exts... )
         {}
 
         //TODO: check if this constructor is viable.
@@ -132,8 +155,7 @@ namespace detail
                  and ((N == mdspan_type::rank()) || (N == mdspan_type::rank_dynamic()))
         constexpr explicit(N != mdspan_type::rank_dynamic())
         basic_mdcontainer( Range&& r, std::span<OtherIndexType, N> exts )
-            : mdspan_type( std::ranges::data(r), exts )
-            , capsule_base(capsule_from_range(EMU_FWD(r)))
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)), /* check_size = */ false, exts )
         {}
 
         template< std::ranges::contiguous_range Range, typename DataHolder, typename OtherIndexType, std::size_t N >
@@ -164,8 +186,7 @@ namespace detail
         template< std::ranges::contiguous_range Range, typename OtherIndexType, std::size_t N >
         constexpr explicit(N != mdspan_type::rank_dynamic())
         basic_mdcontainer( Range&& r, const std::array<OtherIndexType, N>& exts )
-            : mdspan_type( std::ranges::data(r), exts )
-            , capsule_base(capsule_from_range(EMU_FWD(r)))
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)), /* check_size = */ false, exts )
         {}
 
         template< std::ranges::contiguous_range Range, typename DataHolder, typename OtherIndexType, std::size_t N >
@@ -189,11 +210,8 @@ namespace detail
 
         template< std::ranges::contiguous_range Range >
         basic_mdcontainer( Range&& r, const extents_type& exts )
-            : mdspan_type( std::ranges::data(r), exts )
-            , capsule_base(capsule_from_range(EMU_FWD(r)))
-        {
-            check_range_size(r);
-        }
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)), /* check_size = */ true, exts )
+        {}
 
         template< std::ranges::contiguous_range Range, typename DataHolder >
         basic_mdcontainer( Range&& r, DataHolder&& dh, const extents_type& exts )
@@ -216,15 +234,8 @@ namespace detail
 
         template< std::ranges::contiguous_range Range >
         basic_mdcontainer( Range&& r, const mapping_type& m )
-            : mdspan_type( std::ranges::data(r), m )
-            , capsule_base([&]{
-                // Check if the range is valid before moving it into the capsule.
-                check_range_size(r);
-                return capsule_from_range(EMU_FWD(r));
-            }())
-        {
-
-        }
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)), /* check_size = */ true, m )
+        {}
 
         template< std::ranges::contiguous_range Range, typename DataHolder >
         basic_mdcontainer( Range&& r, DataHolder&& dh, const mapping_type& m )
@@ -247,11 +258,8 @@ namespace detail
 
         template< std::ranges::contiguous_range Range >
         basic_mdcontainer( Range&& r, const mapping_type& m, const accessor_type& a )
-            : mdspan_type( std::ranges::data(r), m, a )
-            , capsule_base(capsule_from_range(EMU_FWD(r)))
-        {
-            check_range_size(r);
-        }
+            : basic_mdcontainer( capsule_from_range(EMU_FWD(r)), /* check_size = */ true, m, a )
+        {}
 
         template< std::ranges::contiguous_range Range, typename DataHolder >
         basic_mdcontainer( Range&& r, DataHolder&& dh, const mapping_type& m, const accessor_type& a )

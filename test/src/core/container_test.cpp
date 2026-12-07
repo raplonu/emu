@@ -9,6 +9,7 @@
 
 #include <vector>
 #include <array>
+#include <string>
 
 #include <test_utility/view/core.hpp>
 
@@ -235,6 +236,36 @@ namespace
         EXPECT_EQ(new_container_int.size(), container_int.size());
         EXPECT_EQ(new_container_int.data(), container_int.data());
 
+    }
+
+    TEST(Container, OwnsRvalueRange)
+    {
+        // The container views the range stored in the capsule, so ranges that store their
+        // elements inline are safe to give as rvalues.
+        {
+            const emu::container<char> con(std::string("abc"));
+
+            EXPECT_EQ(con.use_count(), 1);
+            EXPECT_EQ(con.size(), 3);
+            EXPECT_EQ(con[0], 'a');
+            EXPECT_EQ(con[2], 'c');
+        }
+    }
+
+    TEST(Container, RejectsUnmovableRvalue)
+    {
+        // Owning these would need a deep copy.
+        static_assert(not std::constructible_from<emu::container<const int>, const std::vector<int>>);
+        static_assert(not std::constructible_from<emu::container<int>, std::array<int, 3>>);
+    }
+
+    TEST(Container, ViewsLvalueRange)
+    {
+        std::vector<int> v{1, 2, 3};
+        const emu::container<int> con(v);
+
+        EXPECT_EQ(con.use_count(), 0);
+        EXPECT_EQ(con.data(), v.data());
     }
 
 

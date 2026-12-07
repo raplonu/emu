@@ -5,22 +5,43 @@
 
 #include <test_utility/spy.hpp>
 
+#include <algorithm>
+#include <array>
 #include <functional>
+#include <memory>
+#include <span>
+#include <string>
 #include <vector>
 
 using namespace emu;
 
-// A minimal owning range that opts in to relocatable_owning_range via the trait specialization.
-struct RelocatableRange {
-    std::vector<int> data;
-    explicit RelocatableRange(std::initializer_list<int> il) : data(il) {}
-    int* begin() { return data.data(); }
-    int* end()   { return data.data() + data.size(); }
-    std::size_t size() const { return data.size(); }
+// A range whose copies share the same elements. It opts in to be owned from an lvalue.
+struct SharedRange {
+    std::shared_ptr<std::vector<int>> data;
+    explicit SharedRange(std::initializer_list<int> il) : data(std::make_shared<std::vector<int>>(il)) {}
+    int* begin() const { return data->data(); }
+    int* end()   const { return data->data() + data->size(); }
 };
 
 template<>
-constexpr bool emu::spe::enable_relocatable_owning_range<RelocatableRange> = true;
+constexpr bool emu::spe::enable_relocatable_owning_range<SharedRange> = true;
+
+// Satisfied when `capsule_from_range` accepts `Range`.
+template<typename Range>
+concept CapsuleSource = requires (Range&& range) { emu::capsule_from_range(std::forward<Range>(range)); };
+
+// A move-only owning range.
+struct MoveOnlyRange {
+    std::unique_ptr<int[]> data;
+    std::size_t count;
+    explicit MoveOnlyRange(std::initializer_list<int> il)
+        : data(std::make_unique<int[]>(il.size())), count(il.size())
+    {
+        std::copy(il.begin(), il.end(), data.get());
+    }
+    int* begin() const { return data.get(); }
+    int* end()   const { return data.get() + count; }
+};
 
 // NOLINTBEGIN(performance-*)
 
@@ -490,33 +511,114 @@ namespace
     // capsule_from_range
     // -------------------------------------------------------------------------
 
-    TEST(Capsule, CapsuleFromRange_Rvalue)
+    TEST(Capsule, CapsuleFromRange_RvalueVector)
     {
-        // An rvalue relocatable_owning_range is moved into the capsule.
-        capsule cap = emu::capsule_from_range(RelocatableRange{1, 2, 3});
+        // An rvalue owning range is moved into the capsule; the buffer is not reallocated.
+        std::vector<int> v{1, 2, 3};
+        const int* data = v.data();
+
+        auto [cap, ptr] = emu::capsule_from_range(std::move(v));
 
         EXPECT_TRUE(cap);
         EXPECT_EQ(cap.use_count(), 1);
+        EXPECT_EQ(ptr->data(), data);
+        EXPECT_EQ(ptr->size(), 3);
     }
 
-    TEST(Capsule, CapsuleFromRange_Lvalue)
+    TEST(Capsule, CapsuleFromRange_LvalueVector)
     {
-        // An lvalue relocatable_owning_range is copied; the original must be intact.
-        RelocatableRange r{1, 2, 3};
-        capsule cap = emu::capsule_from_range(r);
+        // An lvalue owning range is only viewed.
+        std::vector<int> v{1, 2, 3};
 
-        EXPECT_TRUE(cap);
-        EXPECT_EQ(cap.use_count(), 1);
-        EXPECT_EQ(r.size(), 3);
-    }
-
-    TEST(Capsule, CapsuleFromRange_NonRelocatable)
-    {
-        // std::array has enable_relocatable_owning_range = false → empty capsule.
-        std::array<int, 3> arr{1, 2, 3};
-        capsule cap = emu::capsule_from_range(arr);
+        auto [cap, ptr] = emu::capsule_from_range(v);
 
         EXPECT_FALSE(cap);
+        EXPECT_EQ(ptr, &v);
+        EXPECT_EQ(v.size(), 3);
+    }
+
+    TEST(Capsule, CapsuleFromRange_ConstRvalue)
+    {
+        // A const rvalue can only be copied, so it is neither owned nor viewed.
+        static_assert(not CapsuleSource<const std::vector<int>>);
+        static_assert(not CapsuleSource<const std::string>);
+
+        // Unless its type opted in: the copy shares the elements.
+        const SharedRange r{1, 2, 3};
+
+        auto [cap, ptr] = emu::capsule_from_range(std::move(r)); // NOLINT(performance-move-const-arg)
+
+        EXPECT_TRUE(cap);
+        EXPECT_EQ(ptr->begin(), r.begin());
+    }
+
+    TEST(Capsule, CapsuleFromRange_RvalueInlineStorage)
+    {
+        // A range that stores its elements inline is owned too: the pointer designates the
+        // range stored in the capsule.
+        auto [cap, ptr] = emu::capsule_from_range(std::string("abc"));
+
+        EXPECT_TRUE(cap);
+        EXPECT_EQ(*ptr, "abc");
+    }
+
+    TEST(Capsule, CapsuleFromRange_LvalueArray)
+    {
+        // An rvalue std::array can neither be owned nor viewed.
+        static_assert(not CapsuleSource<std::array<int, 3>>);
+        static_assert(    CapsuleSource<std::array<int, 3>&>);
+
+        std::array<int, 3> arr{1, 2, 3};
+
+        auto [cap, ptr] = emu::capsule_from_range(arr);
+
+        EXPECT_FALSE(cap);
+        EXPECT_EQ(ptr, &arr);
+    }
+
+    TEST(Capsule, CapsuleFromRange_View)
+    {
+        // A view is only viewed, even as an rvalue.
+        std::vector<int> v{1, 2, 3};
+
+        auto [cap, ptr] = emu::capsule_from_range(std::span<int>(v));
+
+        EXPECT_FALSE(cap);
+    }
+
+    TEST(Capsule, CapsuleFromRange_MoveOnly)
+    {
+        {
+            MoveOnlyRange r{1, 2, 3};
+            const int* data = r.begin();
+
+            auto [cap, ptr] = emu::capsule_from_range(std::move(r));
+
+            EXPECT_TRUE(cap);
+            EXPECT_EQ(ptr->begin(), data);
+        }
+        {
+            MoveOnlyRange r{1, 2, 3};
+
+            auto [cap, ptr] = emu::capsule_from_range(r);
+
+            EXPECT_FALSE(cap);
+            EXPECT_EQ(ptr, &r);
+        }
+    }
+
+    TEST(Capsule, CapsuleFromRange_SharedRange)
+    {
+        // A range that opted in is copied from an lvalue; the copy shares the elements.
+        SharedRange r{1, 2, 3};
+
+        auto [cap, ptr] = emu::capsule_from_range(r);
+
+        EXPECT_TRUE(cap);
+        EXPECT_EQ(cap.use_count(), 1);
+        EXPECT_NE(ptr, &r);
+        EXPECT_EQ(ptr->begin(), r.begin());
+        EXPECT_EQ(r.data.use_count(), 2);
     }
 
 } // namespace

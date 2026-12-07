@@ -9,6 +9,7 @@
 
 #include <initializer_list>
 #include <ranges>
+#include <tuple>
 #include <vector>
 
 namespace emu
@@ -159,21 +160,37 @@ namespace detail
             , capsule_base()
         {}
 
+    private:
+        /**
+         * @brief Constructs a `basic_container` from the result of `capsule_from_range`.
+         * @param source The capsule and the address of the range to view.
+         */
+        template<typename Range>
+        constexpr explicit basic_container(std::tuple<emu::capsule, Range*>&& source)
+            noexcept( noexcept(span_type(*std::get<1>(source))) )
+            : span_type(*std::get<1>(source))
+            , capsule_base(std::move(std::get<0>(source)))
+        {}
+
+    public:
         /**
          * @brief Constructs a `basic_container` from a contiguous range.
+         *
+         * A range that satisfies `cpts::relocatable_owning_range` is moved or copied into the
+         * capsule and the container views the stored range. A borrowed range is only viewed.
+         *
          * @param range The contiguous range.
          */
         template<typename Range>
             requires (not cpts::container<Range>)
                  and (cpts::contiguous_sized_range<rm_cvref<Range>>)
                  and (cpts::not_derived_from<rm_cvref<Range>, basic_container>)
-                 and (std::ranges::borrowed_range<Range> or is_const<element_type> or cpts::relocatable_owning_range<Range>)
+                 and (std::ranges::borrowed_range<Range> or cpts::relocatable_owning_range<Range>)
             explicit (extent != dynamic_extent)
         constexpr basic_container(Range&& range)
             noexcept( noexcept(span_type(range))
                   and noexcept(capsule_from_range(EMU_FWD(range))))
-            : span_type(range)
-            , capsule_base(capsule_from_range(EMU_FWD(range)))
+            : basic_container(capsule_from_range(EMU_FWD(range)))
         {}
 
         /**

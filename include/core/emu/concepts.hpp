@@ -147,28 +147,29 @@ namespace detail
     concept std_array = detail::is_std_array<decay<T>>::value;
 
     /**
-     * @brief Concept that model a relocatable range.
+     * @brief Concept that models a range a capsule can take ownership of.
      *
-     * A relocatable owning range is a range that can be moved in a general way (can also be a copied) without
-     * invalidating the iterators or the values' address. It test if the range is relocatable AND not borrowed.
+     * Satisfied when `T` is not a `std::array` and is either:
+     * - a non-const rvalue that is not a borrowed view, which is moved into the capsule, or
+     * - a type that opted in through `spe::enable_relocatable_owning_range`, which is moved or
+     *   copied into the capsule.
      *
-     * Example:
-     * Types that are relocatable and owns data: std::vector
-     * Types that are not relocatable or do not own the data: std::array, C arrays, std::span
+     * A const rvalue is excluded because it can only be copied.
      *
+     * Examples:
+     * Satisfied by: `std::vector<int>`, `std::string`
+     * Not satisfied by: `std::vector<int>&`, `const std::vector<int>`, `std::span<int>`,
+     * `std::array<int, 3>`, `int[3]`
      *
      * @tparam T
      */
-    // If enable_relocatable_owning_range and is not indeterminate
-    // Then, the type is relocatable if enable_relocatable_owning_range is true
-    // Note: cast it to bool because we still need to compile this branch when value is indeterminate.
-    // otherwise, the type is relocatable if it's not a view nor a lvalue reference
     template <typename T>
-    concept relocatable_owning_range = conditional<
-        /* IF */   not is_indeterminate<spe::enable_relocatable_owning_range<rm_cvref<T>>>,
-        /* THEN */ bool(spe::enable_relocatable_owning_range<rm_cvref<T>>) ,
-        /* ELSE */ (not std::ranges::view<rm_ref<T>>) and (not is_lref<T>)
-    >;
+    concept relocatable_owning_range = std::ranges::range<T>
+        and (  spe::enable_relocatable_owning_range<rm_cvref<T>>
+            or (    not is_lref<T> and not is_const<rm_ref<T>>
+                and not (std::ranges::view<rm_cvref<T>> and std::ranges::borrowed_range<T>)))
+        and std::constructible_from<rm_cvref<T>, T>
+        and not std_array<T>;
 
     template <typename T>
     concept formattable = requires (const T& v, fmt::format_context ctx) {

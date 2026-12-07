@@ -182,7 +182,7 @@ Defined in ``emu/capsule.hpp``.
 
 ``emu::make_capsule_and_keep_addr<T>(args...)`` constructs ``T`` into a capsule and returns both the capsule and a pointer to the constructed object.
 
-``emu::capsule_from_range()`` constructs a capsule that owns a copy of an arbitrary range. See ``emu/capsule.hpp``.
+``emu::capsule_from_range(range)`` returns a capsule and a pointer to the range to view. An rvalue owning range is moved into the capsule and the pointer designates the stored range. A borrowed range, such as an lvalue or a ``std::span``, gives an empty capsule and a pointer to the range itself. A type that specializes ``emu::spe::enable_relocatable_owning_range`` to ``true`` is copied into the capsule when given as an lvalue. See ``emu/capsule.hpp``.
 
 Scoped
 ~~~~~~
