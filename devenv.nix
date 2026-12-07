@@ -1,39 +1,125 @@
-{ pkgs, lib, config, inputs, ... }:
+{ pkgs, lib, config, ... }:
 
+let
+  cfg = config.emu;
+
+  # Conan options matching the enabled parts of the environment.
+  conanDefaultFlags = lib.concatStringsSep " " (
+    lib.optional cfg.python "--options '&:python=True'"
+    ++ lib.optional cfg.cuda "--options '&:cuda=True'"
+  );
+
+  python = pkgs.python3.withPackages (ps:
+    [ ps.numpy ] ++ lib.optional cfg.cuda ps.cupy
+  );
+in
 {
-  packages = [
-    pkgs.gcc14
-    pkgs.cmake
-    pkgs.ninja
-    pkgs.conan
-    pkgs.uv
-    pkgs.zlib
-    pkgs.clang-tools
-  ];
-
-  languages.python = {
-    enable = true;
-
-    package = pkgs.python3.withPackages (ps: [
-      ps.numpy
-    ]);
-    venv.enable = true;
-
-    # uv = {
-    #   enable = true;
-    #   # sync.enable = true;
-    # };
+  # Optional parts of the environment. Enable them per invocation with
+  # `devenv --profile <name> shell`, or permanently in `devenv.local.nix`.
+  options.emu = {
+    compiler = lib.mkOption {
+      type = lib.types.enum [ "gcc" "clang" "system" ];
+      default = "gcc";
+      description = "C++ toolchain provided by the shell. `system` provides none and leaves the host compiler in use.";
+    };
+    python = lib.mkEnableOption "Python and numpy, for the `python` conan option";
+    cuda = lib.mkEnableOption "the CUDA toolkit, for the `cuda` conan option";
   };
 
-  env.CC  = "${pkgs.gcc14}/bin/gcc";
-  env.CXX = "${pkgs.gcc14}/bin/g++";
-  # env.LD_LIBRARY_PATH = "${pkgs.zlib}/lib";
+  config = {
+    profiles = {
+      clang.module.emu.compiler = "clang";
+      system.module.emu.compiler = "system";
+      python.module.emu.python = true;
+      cuda.module.emu.cuda = true;
+    };
 
-  enterShell = ''
-    echo "EMU dev environment"
-    echo "  compiler : $(g++ --version | head -1)"
-    echo "  cmake    : $(cmake --version | head -1)"
-    echo "  ninja    : $(ninja --version)"
-    echo "  conan    : $(conan --version)"
-  '';
+    # The stdenv puts its compiler in PATH and exports CC and CXX. `stdenvNoCC`
+    # does neither, so the compiler is looked up on the host.
+    stdenv = {
+      gcc = pkgs.stdenv;
+      clang = pkgs.clangStdenv;
+      system = pkgs.stdenvNoCC;
+    }.${cfg.compiler};
+
+    packages = [
+      pkgs.cmake
+      pkgs.ninja
+      pkgs.conan
+      # clangd, clang-tidy and clang-format
+      pkgs.clang-tools
+    ] ++ lib.optional cfg.cuda pkgs.cudaPackages.cudatoolkit;
+
+    languages.python = lib.mkIf cfg.python {
+      enable = true;
+      package = python;
+    };
+
+    env = lib.mkIf cfg.cuda {
+      CUDA_PATH = "${pkgs.cudaPackages.cudatoolkit}";
+    };
+
+    # Project commands, on PATH inside the shell.
+    # The conan commands receive the `python` and `cuda` options when the matching
+    # part of the environment is enabled. Presets are the ones conan generates,
+    # e.g. `conan-release` or `conan-debug`.
+    scripts = lib.mapAttrs (_: s: s // {
+      exec = ''
+        set -euo pipefail
+        cd "$DEVENV_ROOT"
+      '' + s.exec;
+    }) {
+      emu-install = {
+        description = "Create the conan package: emu-install [conan args]";
+        exec = ''
+          # A forgotten editable package would shadow the created one.
+          conan editable remove .
+          conan create . -b missing ${conanDefaultFlags} "$@"
+        '';
+      };
+      emu-dev = {
+        description = "Register emu as editable, then configure and build: emu-dev [conan args]";
+        exec = ''
+          conan editable add .
+          conan build . -b missing ${conanDefaultFlags} "$@"
+        '';
+      };
+      emu-bootstrap = {
+        description = "Install dependencies, configure and build for the first time: emu-bootstrap [conan args]";
+        exec = ''
+          conan build . -b missing ${conanDefaultFlags} "$@"
+        '';
+      };
+      emu-build = {
+        description = "Build: emu-build <build preset> [cmake args]";
+        exec = ''
+          cmake --build --preset "''${1:?missing build preset, e.g. conan-release}" "''${@:2}"
+        '';
+      };
+      emu-test = {
+        description = "Run the tests: emu-test <test preset> [ctest args]";
+        exec = ''
+          ctest --preset "''${1:?missing test preset, e.g. conan-release}" "''${@:2}"
+        '';
+      };
+      emu-clean = {
+        description = "Unregister the editable package and remove build outputs";
+        exec = ''
+          conan editable remove .
+          rm -vrf build CMakeUserPresets.json test_package/build test_package/CMakeUserPresets.json
+        '';
+      };
+    };
+
+    enterShell = ''
+      echo "EMU dev environment"
+      echo "  compiler : $(''${CXX:-c++} --version 2>/dev/null | head -1 | grep . || echo "not found") (${cfg.compiler})"
+      echo "  python   : ${if cfg.python then "enabled" else "disabled"}"
+      echo "  cuda     : ${if cfg.cuda then "enabled" else "disabled"}"
+      echo "  commands : ${lib.concatStringsSep " " (lib.attrNames config.scripts)}"
+    '' + lib.optionalString (cfg.compiler == "system" && (cfg.python || cfg.cuda)) ''
+      echo "warning: the host compiler links against python and cuda libraries built by nix;" >&2
+      echo "         this fails if the host glibc or libstdc++ is older than the ones from nixpkgs." >&2
+    '';
+  };
 }
