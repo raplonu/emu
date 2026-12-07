@@ -209,7 +209,6 @@ namespace spe
     template <typename T, size_t N>
     inline constexpr bool enable_relocatable_owning_range<T[N]> = false;
 
-
 } // namespace spe
 
 } // namespace emu

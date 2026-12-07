@@ -118,8 +118,7 @@ namespace cpts
      * @tparam Span
      */
     template<typename Range>
-        requires std::ranges::contiguous_range<Range>
-             and std::ranges::sized_range<Range>
+        requires cpts::contiguous_sized_range<Range>
     struct tensor_traits<Range>
     {
         static constexpr size_t rank = 1;
