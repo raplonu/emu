@@ -29,6 +29,13 @@ namespace spe
     template<cpts::has_accessor T>
     struct device_type_of<T> : device_type_of_accessor<typename T::accessor_type> {};
 
+    /// @brief The standard `default_accessor` dereferences a raw pointer on the host,
+    /// so any mdspan built on it maps to the CPU device.
+    template<typename ElementType>
+    struct device_type_of_accessor<::emu::default_accessor<ElementType>> {
+        constexpr static auto value = device_type_t::kDLCPU;
+    };
+
 } // namespace spe
 
 namespace cpts
