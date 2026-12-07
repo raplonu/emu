@@ -2,9 +2,9 @@
 
 #include <emu/macro.cuh>
 #include <emu/math.hpp>
+#include <emu/info.hpp>
 #include <emu/cuda.hpp>
 #include <emu/type_name.hpp>
-#include <emu/ostream.hpp>
 #include <thrust/device_vector.h>
 
 using namespace emu;
@@ -34,12 +34,12 @@ void generic_round_test(From from_0, To to_0, From from_1, To to_1, From from_2,
     ker<<<1,1,0,stream.get()>>>(to_v.data().get(), from_v.data().get());
     stream.sync();
 
-    using emu::as_fmt;
+    // using emu::as_fmt;
 
-    EXPECT_EQ(to_v[0], to_0) << "from_0: " << as_fmt(emu::numeric_name<From>) << " to_0: " << as_fmt(emu::numeric_name<To>);
-    EXPECT_EQ(to_v[1], to_1) << "from_1: " << as_fmt(emu::numeric_name<From>) << " to_1: " << as_fmt(emu::numeric_name<To>);
-    EXPECT_EQ(to_v[2], to_2) << "from_2: " << as_fmt(emu::numeric_name<From>) << " to_2: " << as_fmt(emu::numeric_name<To>);
-    EXPECT_EQ(to_v[3], to_3) << "from_3: " << as_fmt(emu::numeric_name<From>) << " to_3: " << as_fmt(emu::numeric_name<To>);
+    EXPECT_EQ(to_v[0], to_0) << fmt::format("from_0: {} to_0: {}", numeric_name<From>, numeric_name<To>);
+    EXPECT_EQ(to_v[1], to_1) << fmt::format("from_1: {} to_1: {}", numeric_name<From>, numeric_name<To>);
+    EXPECT_EQ(to_v[2], to_2) << fmt::format("from_2: {} to_2: {}", numeric_name<From>, numeric_name<To>);
+    EXPECT_EQ(to_v[3], to_3) << fmt::format("from_3: {} to_3: {}", numeric_name<From>, numeric_name<To>);
 }
 
 namespace

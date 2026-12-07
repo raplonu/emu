@@ -4,6 +4,7 @@
 #include <emu/type_traits.hpp>
 #include <emu/expected.hpp>
 #include <emu/error/generation.hpp>
+#include <emu/info.hpp>
 
 #include <fmt/base.h>
 #include <tl/expected.hpp>
@@ -95,6 +96,18 @@ namespace detail
     struct pretty_error_code
     {
         std::error_code ec;
+
+        /**
+         * @brief Formats the error code into a human-readable string.
+         * @return A string representation of the error code.
+         *
+         * Added for convenience, so that you can do:
+         * @code
+         * std::error_code ec = ...;
+         * std::cout << emu::pretty(ec) << std::endl;
+         * @endcode
+         */
+        inline friend std::ostream& operator<<(std::ostream& os, const pretty_error_code& pec);
     };
 
 } // namespace detail
@@ -128,6 +141,14 @@ struct fmt::formatter<emu::detail::pretty_error_code, Char>
 
 };
 
+namespace emu::detail
+{
+
+    inline std::ostream& operator<<(std::ostream& os, const pretty_error_code& pec) {
+        return os << via_fmt{pec};
+    }
+
+} // namespace emu::detail
 
 /**
  * @brief Returns a `std::error_code` from a function.
