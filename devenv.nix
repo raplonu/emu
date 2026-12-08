@@ -7,6 +7,10 @@ let
   conanDefaultFlags = lib.concatStringsSep " " (
     lib.optional cfg.python "--options '&:python=True'"
     ++ lib.optional cfg.cuda "--options '&:cuda=True'"
+    # The b2 binary from conancenter needs /lib64/ld-linux-x86-64.so.2, which
+    # the container does not have.
+    # TODO: consider using b2 from nixpkgs and set "[platform_requires] b2/*" in conan profile
+    ++ lib.optional config.container.isBuilding "--build 'b2/*'"
   );
 
   python = pkgs.python3.withPackages (ps:
@@ -49,6 +53,9 @@ in
       # clangd, clang-tidy and clang-format
       pkgs.clang-tools
     ] ++ lib.optional cfg.cuda pkgs.cudaPackages.cudatoolkit;
+
+    # Generates `.devcontainer/devcontainer.json`, which runs this environment inside a container.
+    devcontainer.enable = true;
 
     languages.python = lib.mkIf cfg.python {
       enable = true;
@@ -117,6 +124,10 @@ in
       echo "  python   : ${if cfg.python then "enabled" else "disabled"}"
       echo "  cuda     : ${if cfg.cuda then "enabled" else "disabled"}"
       echo "  commands : ${lib.concatStringsSep " " (lib.attrNames config.scripts)}"
+    '' + lib.optionalString config.container.isBuilding ''
+      # The container starts with an empty conan home.
+      conan profile detect --exist-ok
+      conan remote add cosmic https://gitlab.obspm.fr/api/v4/projects/5071/packages/conan --force
     '' + lib.optionalString (cfg.compiler == "system" && (cfg.python || cfg.cuda)) ''
       echo "warning: the host compiler links against python and cuda libraries built by nix;" >&2
       echo "         this fails if the host glibc or libstdc++ is older than the ones from nixpkgs." >&2
